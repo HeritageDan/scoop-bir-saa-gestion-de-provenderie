@@ -46,7 +46,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
     message?: string;
   }>({});
 
-  const isHalfA4 = !config.paperWidth || config.paperWidth === 'half-a4';
+  const isEnvelopeDL = !config.paperWidth || config.paperWidth === 'envelope-dl' || (config.paperWidth as string) === 'half-a4';
   const is58mm = config.paperWidth === '58mm';
   const subTotalGross = invoice?.subtotalGross || invoice?.totalNet || 0;
   const discountTotal = invoice?.totalDiscount || 0;
@@ -103,7 +103,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
   const fullAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', ');
 
   const handleWidthChange = (width: ReceiptPaperWidth) => {
-    const updated = { ...config, paperWidth: width };
+    const updated = { ...config, paperWidth: width, migratedToHalfA4: true, migratedToEnvelopeDL: true };
     setConfig(updated);
     savePrinterConfig(updated);
   };
@@ -114,7 +114,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${isHalfA4 ? 'max-w-4xl' : 'max-w-2xl'} rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border animate-in fade-in zoom-in-95 duration-150 ${
+        className={`w-full ${isEnvelopeDL ? 'max-w-4xl' : 'max-w-2xl'} rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border animate-in fade-in zoom-in-95 duration-150 ${
           theme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
         }`}
         onClick={e => e.stopPropagation()}
@@ -151,15 +151,15 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             }`}>
               <button
                 type="button"
-                onClick={() => handleWidthChange('half-a4')}
+                onClick={() => handleWidthChange('envelope-dl')}
                 className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer text-xs ${
-                  isHalfA4
+                  isEnvelopeDL
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
-                title={language === 'fr' ? 'Format Demi-A4 / Enveloppe (210 × 148 mm)' : 'Half-A4 / Envelope Format (210 × 148 mm)'}
+                title={language === 'fr' ? 'Format Enveloppe DL (220 × 110 mm)' : 'Envelope DL Format (220 × 110 mm)'}
               >
-                {language === 'fr' ? '½ A4 (Enveloppe)' : '½ A4 (Envelope)'}
+                {language === 'fr' ? 'Enveloppe DL (220×110)' : 'Envelope DL (220×110)'}
               </button>
               <button
                 type="button"
@@ -221,24 +221,24 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         <div className={`flex-1 overflow-y-auto p-4 sm:p-6 flex justify-center ${
           theme === 'dark' ? 'bg-slate-950/60' : 'bg-slate-100'
         }`}>
-          {isHalfA4 ? (
-            /* Half-A4 Envelope Slip (210mm x 148mm ratio) */
+          {isEnvelopeDL ? (
+            /* Envelope DL Slip (220mm x 110mm ratio) */
             <div
               id="pos-thermal-receipt-slip"
-              className="w-full max-w-[794px] min-h-[530px] bg-white text-slate-900 shadow-2xl select-none border border-slate-300 rounded-md p-5 sm:p-6 flex flex-col justify-between text-[11px] font-sans transition-all"
+              className="w-full max-w-[832px] min-h-[416px] bg-white text-slate-900 shadow-2xl select-none border border-slate-300 rounded-md p-4 flex flex-col justify-between text-[10px] font-sans transition-all"
               style={{
                 boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3), 0 8px 10px -6px rgba(0,0,0,0.2)',
               }}
             >
               <div>
                 {/* Top Header Row */}
-                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-slate-900 pb-3 mb-3">
-                  <div className="flex items-start gap-3 flex-1">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b-2 border-slate-900 pb-2 mb-2">
+                  <div className="flex items-start gap-2.5 flex-1">
                     {config.showLogo && (
                       <img
                         src={settings.logoUrl || DEFAULT_APP_LOGO}
                         alt={settings.name || 'SCOOPS BIR SAA'}
-                        className="w-14 h-14 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
+                        className="w-11 h-11 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
                       />
                     )}
                     <div className="space-y-0.5">
@@ -695,7 +695,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             <Printer className="w-4 h-4 text-emerald-500" />
             <span>
               {language === 'fr' ? 'Format actif :' : 'Active format:'}{' '}
-              <b>{isHalfA4 ? (language === 'fr' ? 'Demi-A4 / Enveloppe (210 × 148 mm)' : 'Half-A4 / Envelope (210 × 148 mm)') : config.paperWidth}</b>
+              <b>{isEnvelopeDL ? (language === 'fr' ? 'Enveloppe DL (220 × 110 mm)' : 'Envelope DL (220 × 110 mm)') : config.paperWidth}</b>
             </span>
             <span>&middot;</span>
             <span>{config.printerName}</span>
@@ -752,8 +752,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
       <style>{`
         @media print {
           @page {
-            size: ${isHalfA4 ? '210mm 148mm' : is58mm ? '58mm auto' : '80mm auto'};
-            margin: ${isHalfA4 ? '5mm' : '0'};
+            size: ${isEnvelopeDL ? '220mm 110mm' : is58mm ? '58mm auto' : '80mm auto'};
+            margin: ${isEnvelopeDL ? '4mm' : '0'};
           }
           body {
             background: #fff !important;
@@ -768,12 +768,12 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: ${isHalfA4 ? '200mm' : is58mm ? '58mm' : '80mm'} !important;
-            max-width: ${isHalfA4 ? '200mm' : is58mm ? '58mm' : '80mm'} !important;
-            min-height: ${isHalfA4 ? '136mm' : 'auto'} !important;
+            width: ${isEnvelopeDL ? '212mm' : is58mm ? '58mm' : '80mm'} !important;
+            max-width: ${isEnvelopeDL ? '212mm' : is58mm ? '58mm' : '80mm'} !important;
+            min-height: ${isEnvelopeDL ? '102mm' : 'auto'} !important;
             box-shadow: none !important;
-            border: ${isHalfA4 ? '1px solid #cbd5e1' : 'none'} !important;
-            padding: ${isHalfA4 ? '4mm 5mm' : '2mm'} !important;
+            border: ${isEnvelopeDL ? '1px solid #cbd5e1' : 'none'} !important;
+            padding: ${isEnvelopeDL ? '2.5mm 4mm' : '2mm'} !important;
             margin: 0 !important;
           }
         }

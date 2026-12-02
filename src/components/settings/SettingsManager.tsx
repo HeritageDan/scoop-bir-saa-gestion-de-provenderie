@@ -2886,8 +2886,8 @@ export const SettingsManager: React.FC = () => {
               </h2>
               <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
                 {language === 'fr'
-                  ? 'Gestion des tickets de caisse : Demi-A4 Enveloppe (210×148 mm) ou rouleaux thermiques 58/80 mm, impression automatique et mentions personnalisées.'
-                  : 'Receipt settings: Half-A4 Envelope (210×148 mm) or 58/80 mm thermal rolls, auto-printing, copies, and custom footer notices.'}
+                  ? 'Gestion des tickets de caisse : Enveloppe DL (220×110 mm) ou rouleaux thermiques 58/80 mm, impression automatique et mentions personnalisées.'
+                  : 'Receipt settings: Envelope DL (220×110 mm) or 58/80 mm thermal rolls, auto-printing, copies, and custom footer notices.'}
               </p>
             </div>
 
@@ -2948,24 +2948,24 @@ export const SettingsManager: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: 'half-a4', migratedToHalfA4: true })}
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: 'envelope-dl', migratedToHalfA4: true, migratedToEnvelopeDL: true })}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition ${
-                    (!printerConfig.paperWidth || printerConfig.paperWidth === 'half-a4')
+                    (!printerConfig.paperWidth || printerConfig.paperWidth === 'envelope-dl' || (printerConfig.paperWidth as string) === 'half-a4')
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'
                       : theme === 'dark'
                       ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600'
                       : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
                   }`}
                 >
-                  <div className="font-bold text-sm">{language === 'fr' ? 'Demi-A4 (½ A4)' : 'Half-A4'}</div>
+                  <div className="font-bold text-sm">{language === 'fr' ? 'Enveloppe DL' : 'Envelope DL'}</div>
                   <div className="text-[11px] opacity-80 mt-0.5">
-                    {language === 'fr' ? 'Format Enveloppe (210×148 mm)' : 'Envelope size (210×148 mm)'}
+                    {language === 'fr' ? 'Format 220 × 110 mm' : 'Size 220 × 110 mm'}
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '80mm', migratedToHalfA4: true })}
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '80mm', migratedToHalfA4: true, migratedToEnvelopeDL: true })}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition ${
                     printerConfig.paperWidth === '80mm'
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'
@@ -2982,7 +2982,7 @@ export const SettingsManager: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '58mm', migratedToHalfA4: true })}
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '58mm', migratedToHalfA4: true, migratedToEnvelopeDL: true })}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition ${
                     printerConfig.paperWidth === '58mm'
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'

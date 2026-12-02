@@ -140,7 +140,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : theme === 'dark' ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {language === 'fr' ? 'Ticket ½ A4' : 'Half-A4 Receipt'}
+                {language === 'fr' ? 'Ticket DL (220×110)' : 'DL Envelope Receipt'}
               </button>
             </div>
 
@@ -155,7 +155,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <button
               onClick={() => setShowReceiptThermalModal(true)}
               className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition cursor-pointer border border-slate-700"
-              title={language === 'fr' ? 'Aperçu & impression Ticket POS (Demi-A4 / 80 / 58 mm)' : 'Preview & print POS Receipt (Half-A4 / 80 / 58 mm)'}
+              title={language === 'fr' ? 'Aperçu & impression Ticket POS (Enveloppe DL 220×110 / 80 / 58 mm)' : 'Preview & print POS Receipt (Envelope DL 220×110 / 80 / 58 mm)'}
             >
               <Receipt className="w-3.5 h-3.5 text-emerald-400" />
               <span>{language === 'fr' ? 'Ticket POS' : 'POS Ticket'}</span>
@@ -479,20 +479,20 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
-          {/* FORMAT TICKET DEMI-A4 (210mm x 148mm ENVELOPPE) */}
+          {/* FORMAT TICKET ENVELOPPE DL (220mm x 110mm) */}
           {printFormat === 'ticket' && (
             <div
               id="printable-invoice-ticket"
-              className="w-full max-w-[794px] min-h-[530px] bg-white text-slate-900 p-5 sm:p-6 rounded-lg shadow-md border border-slate-300 font-sans text-[11px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
+              className="w-full max-w-[832px] min-h-[416px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-[10px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
             >
               <div>
                 {/* Header */}
-                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-slate-900 pb-3 mb-3">
-                  <div className="flex items-start gap-3 flex-1">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b-2 border-slate-900 pb-2 mb-2">
+                  <div className="flex items-start gap-2.5 flex-1">
                     <img
                       src={settings.logoUrl || DEFAULT_APP_LOGO}
                       alt={settings.name}
-                      className="w-14 h-14 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
+                      className="w-11 h-11 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
                     />
                     <div className="space-y-0.5">
                       <div className="font-black text-sm uppercase text-emerald-800">{settings.name}</div>
@@ -568,7 +568,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <div className="flex-1 text-[10px] text-slate-600 space-y-1">
                   <p>{settings.ticketFooterNotice}</p>
                   <p>{language === 'fr' ? 'Merci pour votre confiance !' : 'Thank you for your business!'}</p>
-                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Format ½ A4)</div>
+                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Enveloppe DL 220×110 mm)</div>
                 </div>
 
                 <div className="min-w-[260px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[10.5px]">
@@ -617,7 +617,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         </div>
       </div>
 
-      {/* Thermal / Half-A4 POS Receipt Modal */}
+      {/* Envelope DL / Thermal POS Receipt Modal */}
       {showReceiptThermalModal && (
         <ReceiptPrintModal
           invoice={invoice}
@@ -630,8 +630,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <style>{`
           @media print {
             @page {
-              size: 210mm 148mm;
-              margin: 5mm;
+              size: 220mm 110mm;
+              margin: 4mm;
             }
             body * {
               visibility: hidden !important;
@@ -643,11 +643,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               position: fixed !important;
               left: 0 !important;
               top: 0 !important;
-              width: 200mm !important;
-              max-width: 200mm !important;
-              min-height: 136mm !important;
+              width: 212mm !important;
+              max-width: 212mm !important;
+              min-height: 102mm !important;
               margin: 0 !important;
-              padding: 4mm 5mm !important;
+              padding: 2.5mm 4mm !important;
             }
           }
         `}</style>
