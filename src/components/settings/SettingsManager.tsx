@@ -37,13 +37,16 @@ import {
   Phone,
   Mail,
   UserCheck,
+  Type,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { CompanySettings, Role, ReceiptPrinterConfig, ReceiptPaperWidth, SalesPoint } from '../../types';
+import { CompanySettings, Role, ReceiptPrinterConfig, ReceiptPaperWidth, ReceiptFontFamily, SalesPoint } from '../../types';
 import {
   getPrinterConfig,
   savePrinterConfig,
   printTestReceipt,
+  RECEIPT_FONT_OPTIONS,
+  resolveReceiptFontCss,
 } from '../../services/receiptPrinterService';
 import {
   getSupabaseConfig,
@@ -2997,6 +3000,227 @@ export const SettingsManager: React.FC = () => {
                   </div>
                 </button>
               </div>
+            </div>
+
+            {/* Receipt Font Family & Font Size */}
+            <div className={`md:col-span-2 p-4 rounded-xl border space-y-4 ${
+              theme === 'dark' ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-200'
+            }`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Type className="w-4 h-4 text-emerald-500" />
+                  <div>
+                    <h4 className={`text-sm font-bold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>
+                      {language === 'fr' ? 'Police et Taille du Texte du Ticket' : 'Receipt Font Type & Text Size'}
+                    </h4>
+                    <p className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {language === 'fr'
+                        ? 'Personnalisez la police et la taille de base appliquées à l’aperçu et à l’impression.'
+                        : 'Customize the font family and base text size used in receipt previews and printing.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPrinterConfig({
+                      ...printerConfig,
+                      fontSize: 18,
+                      fontFamily: 'sans',
+                    })
+                  }
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                    theme === 'dark'
+                      ? 'border-slate-700 text-slate-300 hover:bg-slate-700'
+                      : 'border-slate-300 text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {language === 'fr' ? 'Par défaut (18px)' : 'Reset (18px)'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Font Family */}
+                <div className="space-y-2">
+                  <label className={`block text-xs font-semibold ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                    {language === 'fr' ? 'Type de police (Font)' : 'Font Family'}
+                  </label>
+                  <select
+                    value={printerConfig.fontFamily || 'sans'}
+                    onChange={(e) =>
+                      setPrinterConfig({
+                        ...printerConfig,
+                        fontFamily: e.target.value as ReceiptFontFamily,
+                      })
+                    }
+                    className={`w-full px-3 py-2 rounded-lg border text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500 ${
+                      theme === 'dark'
+                        ? 'bg-slate-900 border-slate-700 text-white'
+                        : 'bg-white border-slate-300 text-slate-900'
+                    }`}
+                  >
+                    {RECEIPT_FONT_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {language === 'fr' ? opt.labelFr : opt.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
+                    {RECEIPT_FONT_OPTIONS.map((opt) => {
+                      const active = (printerConfig.fontFamily || 'sans') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPrinterConfig({ ...printerConfig, fontFamily: opt.id })}
+                          style={{ fontFamily: opt.css }}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs text-left truncate transition-all ${
+                            active
+                              ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500 font-bold ring-1 ring-emerald-500/40'
+                              : theme === 'dark'
+                              ? 'border-slate-700 bg-slate-900/60 text-slate-300 hover:border-slate-500'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          {language === 'fr' ? opt.labelFr : opt.labelEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Font Size */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className={`text-xs font-semibold ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                      {language === 'fr' ? 'Taille du texte de base (px)' : 'Base Text Size (px)'}
+                    </label>
+                    <span className="text-xs font-bold text-emerald-500">
+                      {printerConfig.fontSize ?? 18}px ({Math.round(((printerConfig.fontSize ?? 18) / 18) * 100)}%)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPrinterConfig({
+                          ...printerConfig,
+                          fontSize: Math.max(8, (printerConfig.fontSize ?? 18) - 1),
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-sm font-bold ${
+                        theme === 'dark'
+                          ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-700'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={10}
+                      max={28}
+                      step={1}
+                      value={Math.min(28, Math.max(10, printerConfig.fontSize ?? 18))}
+                      onChange={(e) =>
+                        setPrinterConfig({
+                          ...printerConfig,
+                          fontSize: Number(e.target.value),
+                        })
+                      }
+                      className="flex-1 accent-emerald-500 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPrinterConfig({
+                          ...printerConfig,
+                          fontSize: Math.min(32, (printerConfig.fontSize ?? 18) + 1),
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-sm font-bold ${
+                        theme === 'dark'
+                          ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-700'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      +
+                    </button>
+                    <input
+                      type="number"
+                      min={8}
+                      max={32}
+                      value={printerConfig.fontSize ?? 18}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        if (!Number.isNaN(val)) {
+                          setPrinterConfig({
+                            ...printerConfig,
+                            fontSize: Math.min(32, Math.max(8, val)),
+                          });
+                        }
+                      }}
+                      className={`w-16 px-2 py-1.5 rounded-lg border text-sm text-center font-bold outline-none focus:ring-2 focus:ring-emerald-500 ${
+                        theme === 'dark'
+                          ? 'bg-slate-900 border-slate-700 text-white'
+                          : 'bg-white border-slate-300 text-slate-900'
+                      }`}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {[12, 14, 16, 18, 20, 22, 24].map((preset) => {
+                      const active = (printerConfig.fontSize ?? 18) === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setPrinterConfig({ ...printerConfig, fontSize: preset })}
+                          className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors ${
+                            active
+                              ? 'border-emerald-500 bg-emerald-500 text-white'
+                              : theme === 'dark'
+                              ? 'border-slate-700 bg-slate-900/60 text-slate-300 hover:border-slate-500'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          {preset}px{preset === 18 ? ' (2×)' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Typography Preview */}
+              {(() => {
+                const previewScale = Math.max(0.45, Math.min(2.0, (printerConfig.fontSize || 18) / 18));
+                const previewPx = (base: number) => `${Math.max(8, Math.round(base * previewScale * 10) / 10)}px`;
+                const previewFontCss = resolveReceiptFontCss(printerConfig.fontFamily);
+                return (
+                  <div
+                    className="bg-white text-slate-900 rounded-lg border border-slate-300 p-3 shadow-inner overflow-x-auto"
+                    style={{ fontFamily: previewFontCss }}
+                  >
+                    <div className="flex items-center justify-between border-b border-dashed border-slate-400 pb-1.5 mb-2">
+                      <span className="font-bold uppercase tracking-tight" style={{ fontSize: previewPx(20) }}>
+                        {settings.name || 'SCOOPS BIR SAA'}
+                      </span>
+                      <span className="text-slate-600 font-semibold" style={{ fontSize: previewPx(14) }}>
+                        N° FAC-2026-0001
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-0.5" style={{ fontSize: previewPx(18) }}>
+                      <span>Maïs grain × 2,5</span>
+                      <span className="font-semibold">5 000 FCFA</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-slate-800 mt-1.5 pt-1.5 font-extrabold" style={{ fontSize: previewPx(20) }}>
+                      <span>{language === 'fr' ? 'NET À PAYER' : 'TOTAL DUE'}</span>
+                      <span>5 000 FCFA</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Automatic Print on Sale */}

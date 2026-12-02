@@ -426,6 +426,7 @@ export interface CompanySettings {
 }
 
 export type ReceiptPaperWidth = 'envelope-10' | '58mm' | '80mm';
+export type ReceiptFontFamily = 'sans' | 'arial' | 'courier' | 'times' | 'verdana' | 'georgia';
 
 export interface ReceiptPrinterConfig {
   autoPrintOnSale: boolean;
@@ -434,6 +435,8 @@ export interface ReceiptPrinterConfig {
   numberOfCopies: number;
   copies?: number;
   feedLines?: number;
+  fontSize?: number; // Base font size in px (default 18 for Envelope #10)
+  fontFamily?: ReceiptFontFamily;
   headerMessage?: string;
   footerMessage: string;
   showBarcode: boolean;

@@ -20,6 +20,7 @@ import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { formatFCFA, formatDate, formatDateTime, formatUnit } from '../../utils/formatters';
 import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
+import { getPrinterConfig, resolveReceiptFontCss } from '../../services/receiptPrinterService';
 import { DEFAULT_APP_LOGO } from '../../config/defaultLogo';
 
 interface InvoiceModalProps {
@@ -46,6 +47,28 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   if (!invoice) return null;
 
   const matchedSp = salesPoints.find(sp => sp.id === invoice.salesPointId);
+  const printerCfg = getPrinterConfig();
+  const ticketFontScale = Math.max(0.45, Math.min(2.0, (printerCfg.fontSize || 18) / 18));
+  const ticketPx = (base: number) => `${Math.max(7, Math.round(base * ticketFontScale * 10) / 10)}px`;
+  const ticketFontCss = resolveReceiptFontCss(printerCfg.fontFamily);
+  const ticketDynamicCss = `
+    #printable-invoice-ticket,
+    #printable-invoice-ticket *:not(svg):not(path) {
+      font-family: ${ticketFontCss} !important;
+    }
+    ${ticketFontScale !== 1 ? `
+    #printable-invoice-ticket { font-size: ${ticketPx(19)} !important; }
+    ${[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28]
+      .map((s) => `#printable-invoice-ticket .text-\\[${s}px\\] { font-size: ${ticketPx(s)} !important; }`)
+      .join('\n    ')}
+    #printable-invoice-ticket .text-xs { font-size: ${ticketPx(12)} !important; }
+    #printable-invoice-ticket .text-sm { font-size: ${ticketPx(14)} !important; }
+    #printable-invoice-ticket .text-base { font-size: ${ticketPx(16)} !important; }
+    #printable-invoice-ticket .text-lg { font-size: ${ticketPx(18)} !important; }
+    #printable-invoice-ticket .text-xl { font-size: ${ticketPx(20)} !important; }
+    #printable-invoice-ticket .text-2xl { font-size: ${ticketPx(24)} !important; }
+    ` : ''}
+  `;
   const displaySalesPointName = matchedSp?.name || (salesPoints.length === 1 ? salesPoints[0].name : invoice.salesPointName);
   const companyFullAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', ');
 
@@ -499,11 +522,16 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
-          {/* FORMAT TICKET ENVELOPPE #10 (9.5" x 4.125" ≈ 241mm x 105mm) — 2x Font Scale */}
+          {/* FORMAT TICKET ENVELOPPE #10 (9.5" x 4.125" ≈ 241mm x 105mm) — Configurable Font Scale */}
+          <style>{ticketDynamicCss}</style>
           {printFormat === 'ticket' && (
             <div
               id="printable-invoice-ticket"
               className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-[19px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
+              style={{
+                fontFamily: ticketFontCss,
+                fontSize: ticketPx(19),
+              }}
             >
               <div>
                 {/* Header */}

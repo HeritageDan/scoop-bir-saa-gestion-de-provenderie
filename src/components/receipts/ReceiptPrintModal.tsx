@@ -19,6 +19,7 @@ import {
   getPrinterConfig,
   savePrinterConfig,
   printReceipt,
+  resolveReceiptFontCss,
 } from '../../services/receiptPrinterService';
 import { DEFAULT_APP_LOGO } from '../../config/defaultLogo';
 
@@ -52,6 +53,31 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
     (config.paperWidth as string) === 'envelope-dl' ||
     (config.paperWidth as string) === 'half-a4';
   const is58mm = config.paperWidth === '58mm';
+  const fontScale = Math.max(0.45, Math.min(2.0, (config.fontSize || 18) / 18));
+  const px = (base: number) => `${Math.max(7, Math.round(base * fontScale * 10) / 10)}px`;
+  const receiptFontCss = config.fontFamily
+    ? resolveReceiptFontCss(config.fontFamily)
+    : isEnvelope10
+    ? resolveReceiptFontCss('sans')
+    : "'Courier New', Courier, 'Lucida Console', monospace";
+  const slipDynamicCss = `
+    #pos-thermal-receipt-slip,
+    #pos-thermal-receipt-slip *:not(svg):not(path) {
+      font-family: ${receiptFontCss} !important;
+    }
+    ${fontScale !== 1 ? `
+    #pos-thermal-receipt-slip { font-size: ${px(isEnvelope10 ? 19 : is58mm ? 12 : 13)} !important; }
+    ${[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 28]
+      .map((s) => `#pos-thermal-receipt-slip .text-\\[${s}px\\] { font-size: ${px(s)} !important; }`)
+      .join('\n    ')}
+    #pos-thermal-receipt-slip .text-xs { font-size: ${px(12)} !important; }
+    #pos-thermal-receipt-slip .text-sm { font-size: ${px(14)} !important; }
+    #pos-thermal-receipt-slip .text-base { font-size: ${px(16)} !important; }
+    #pos-thermal-receipt-slip .text-lg { font-size: ${px(18)} !important; }
+    #pos-thermal-receipt-slip .text-xl { font-size: ${px(20)} !important; }
+    #pos-thermal-receipt-slip .text-2xl { font-size: ${px(24)} !important; }
+    ` : ''}
+  `;
   const subTotalGross = invoice?.subtotalGross || invoice?.totalNet || 0;
   const discountTotal = invoice?.totalDiscount || 0;
   const netDue = invoice?.totalNet || 0;
@@ -231,12 +257,15 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         <div className={`flex-1 overflow-y-auto p-4 sm:p-6 flex justify-center ${
           theme === 'dark' ? 'bg-slate-950/60' : 'bg-slate-100'
         }`}>
+          <style>{slipDynamicCss}</style>
           {isEnvelope10 ? (
-            /* Envelope #10 Slip (9.5" x 4.125" ≈ 241mm x 105mm) - 2x Readable Font Scale */
+            /* Envelope #10 Slip (9.5" x 4.125" ≈ 241mm x 105mm) - Configurable Font Scale */
             <div
               id="pos-thermal-receipt-slip"
               className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 shadow-2xl select-none border border-slate-300 rounded-md p-4 flex flex-col justify-between text-[19px] leading-tight font-sans transition-all"
               style={{
+                fontFamily: receiptFontCss,
+                fontSize: px(19),
                 boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3), 0 8px 10px -6px rgba(0,0,0,0.2)',
               }}
             >
@@ -435,7 +464,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               is58mm ? 'w-[285px] p-3 text-xs' : 'w-[390px] p-4 text-[13px]'
             }`}
             style={{
-              fontFamily: "'Courier New', Courier, 'Lucida Console', monospace",
+              fontFamily: receiptFontCss,
+              fontSize: px(is58mm ? 12 : 13),
               boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3), 0 8px 10px -6px rgba(0,0,0,0.2)',
             }}
           >
