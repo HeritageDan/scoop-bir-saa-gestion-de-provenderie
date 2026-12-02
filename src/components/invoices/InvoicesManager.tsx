@@ -21,16 +21,17 @@ import { useApp } from '../../context/AppContext';
 import { Invoice } from '../../types';
 import { formatFCFA, formatDate, formatDateTime } from '../../utils/formatters';
 import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
-import { EditInvoiceModal } from '../modals/EditInvoiceModal';
 
 interface InvoicesManagerProps {
   onOpenInvoiceModal: (invoice: Invoice) => void;
   onOpenPaymentModal: (invoice: Invoice) => void;
+  onEditInvoice?: (invoice: Invoice) => void;
 }
 
 export const InvoicesManager: React.FC<InvoicesManagerProps> = ({
   onOpenInvoiceModal,
   onOpenPaymentModal,
+  onEditInvoice,
 }) => {
   const { invoices, creditNotes, currentUser, theme, language, t, currentSalesPointId } = useApp();
 
@@ -39,7 +40,6 @@ export const InvoicesManager: React.FC<InvoicesManagerProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'payée' | 'partielle' | 'crédit' | 'annulée'>('all');
   const [dateFilter, setDateFilter] = useState<string>('');
   const [receiptModalInvoice, setReceiptModalInvoice] = useState<Invoice | null>(null);
-  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
 
   const filteredInvoices = invoices
     .filter(inv => {
@@ -409,15 +409,15 @@ export const InvoicesManager: React.FC<InvoicesManagerProps> = ({
                             <Eye className="w-4 h-4" />
                           </button>
 
-                          {inv.status !== 'annulée' && currentUser.role !== 'magasinier' && (
+                          {inv.status !== 'annulée' && currentUser.role !== 'magasinier' && onEditInvoice && (
                             <button
-                              onClick={() => setEditingInvoice(inv)}
+                              onClick={() => onEditInvoice(inv)}
                               className={`p-1.5 rounded transition cursor-pointer ${
                                 theme === 'dark'
                                   ? 'text-amber-400 hover:text-amber-300 hover:bg-slate-800'
                                   : 'text-amber-600 hover:text-amber-700 hover:bg-slate-100'
                               }`}
-                              title={language === 'fr' ? 'Modifier la facture' : 'Edit invoice'}
+                              title={language === 'fr' ? 'Modifier la facture en caisse POS' : 'Edit invoice in POS checkout'}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
@@ -517,14 +517,6 @@ export const InvoicesManager: React.FC<InvoicesManagerProps> = ({
           invoice={receiptModalInvoice}
           onClose={() => setReceiptModalInvoice(null)}
           isReprint={true}
-        />
-      )}
-
-      {/* Edit Invoice Modal */}
-      {editingInvoice && (
-        <EditInvoiceModal
-          invoice={editingInvoice}
-          onClose={() => setEditingInvoice(null)}
         />
       )}
     </div>

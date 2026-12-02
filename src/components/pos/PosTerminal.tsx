@@ -20,6 +20,7 @@ import {
   Printer,
   RefreshCw,
   X,
+  Edit,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Product, ProductCategory, Customer, Invoice, UnitType } from '../../types';
@@ -32,15 +33,24 @@ import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
 
 interface PosTerminalProps {
   onSaleCompleted?: (invoice: Invoice) => void;
+  editingInvoice?: Invoice | null;
+  onCancelEditInvoice?: () => void;
+  onInvoiceUpdated?: (invoice: Invoice) => void;
 }
 
-export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => {
+export const PosTerminal: React.FC<PosTerminalProps> = ({
+  onSaleCompleted,
+  editingInvoice = null,
+  onCancelEditInvoice,
+  onInvoiceUpdated,
+}) => {
   const {
     products,
     customers,
     currentUser,
     settings,
     createSale,
+    updateInvoice,
     invoices,
     addCustomer,
     salesPoints,
@@ -90,6 +100,21 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
   }
   const [cart, setCart] = useState<CartItem[]>([]);
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
+
+  // Stock originally reserved by the invoice being edited (so POS lets user keep or adjust it)
+  const oldBaseAllocatedByProduct = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    if (editingInvoice) {
+      for (const oi of editingInvoice.items) {
+        map[oi.productId] = Math.round(((map[oi.productId] || 0) + oi.quantityBaseUnit) * 1000) / 1000;
+      }
+    }
+    return map;
+  }, [editingInvoice]);
+
+  const getEffectiveStockBase = (productId: string, baseStock: number) => {
+    return Math.round((baseStock + (oldBaseAllocatedByProduct[productId] || 0)) * 1000) / 1000;
+  };
 
   // Calculate base quantity consumed in cart for a specific product
   const getBaseQtyInCartForProduct = (productId: string, excludeItemId?: string) => {
@@ -171,7 +196,8 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
     const currentQtyInLine = existingIndex >= 0 ? cart[existingIndex].quantity : 0;
     const factor = mode === 'detail' ? 1 : (product.conversionFactor || 1);
     const baseInOtherLines = getBaseQtyInCartForProduct(product.id, lineId);
-    const remainingBase = Math.max(0, product.stockCurrentBaseUnit - baseInOtherLines);
+    const effectiveStock = getEffectiveStockBase(product.id, product.stockCurrentBaseUnit);
+    const remainingBase = Math.max(0, effectiveStock - baseInOtherLines);
 
     let nextQty = currentQtyInLine + 1;
     if (mode === 'detail' && existingIndex < 0 && remainingBase < 1 && remainingBase >= 0.1) {
@@ -237,9 +263,11 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
 
     const baseNeededForThisLine = cleanQty * item.conversionFactor;
     const baseInOtherLines = getBaseQtyInCartForProduct(item.product.id, lineId);
+    const liveProd = products.find(p => p.id === item.product.id) || item.product;
+    const effectiveStock = getEffectiveStockBase(item.product.id, liveProd.stockCurrentBaseUnit);
 
-    if (baseInOtherLines + baseNeededForThisLine > item.product.stockCurrentBaseUnit + 0.0001) {
-      const maxAvailableBase = Math.max(0, item.product.stockCurrentBaseUnit - baseInOtherLines);
+    if (baseInOtherLines + baseNeededForThisLine > effectiveStock + 0.0001) {
+      const maxAvailableBase = Math.max(0, effectiveStock - baseInOtherLines);
       const maxUnits = item.saleMode === 'detail'
         ? Math.floor(maxAvailableBase * 100) / 100
         : Math.floor(maxAvailableBase / (item.product.conversionFactor || 1));
@@ -393,7 +421,86 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
   }, [paymentMethod]);
 
   const prevNetTotalRef = useRef(netTotal);
+  const skipNextAutoAmountRef = useRef(false);
+
+  // Hydrate POS cart and checkout state when editing an existing invoice
   useEffect(() => {
+    if (!editingInvoice) return;
+
+    skipNextAutoAmountRef.current = true;
+    prevNetTotalRef.current = editingInvoice.totalNet;
+
+    setErrorMsg('');
+    setSelectedCustomerId(editingInvoice.customerId || 'cst-0');
+    if (editingInvoice.salesPointId) {
+      setTargetSalesPointId(editingInvoice.salesPointId);
+    }
+
+    const mappedCart: CartItem[] = editingInvoice.items.map(item => {
+      const liveProd = products.find(p => p.id === item.productId);
+      const fallbackProd: Product = liveProd || {
+        id: item.productId,
+        code: item.productCode,
+        name: item.productName,
+        category: 'Aliments finis',
+        baseUnit: item.unit,
+        saleUnit: item.unit,
+        packaging: '',
+        conversionFactor: item.conversionFactor || 1,
+        purchasePrice: item.unitPrice,
+        salePrice: item.unitPrice,
+        allowDetailSale: item.saleMode === 'detail',
+        detailPrice: item.unitPrice,
+        cmp: item.cmpAtSale,
+        stockCurrentBaseUnit: 0,
+        minAlertThresholdBaseUnit: 0,
+        status: 'actif',
+        priceHistory: [],
+        createdAt: editingInvoice.date,
+        updatedAt: editingInvoice.date,
+      };
+      const saleMode: 'gros' | 'detail' =
+        item.saleMode || (item.conversionFactor === 1 && fallbackProd.allowDetailSale ? 'detail' : 'gros');
+      const discountAmt = item.discountAmount || 0;
+      const perUnitDiscount =
+        discountAmt > 0 && item.quantity > 0 ? Math.round((discountAmt / item.quantity) * 100) / 100 : 0;
+
+      return {
+        id: `${item.productId}_${saleMode}`,
+        product: fallbackProd,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        saleMode,
+        unit: item.unit,
+        conversionFactor: item.conversionFactor || 1,
+        discountType: 'montant',
+        discountValue: perUnitDiscount,
+        discountAmount: discountAmt,
+        discountReason: editingInvoice.discountDetails?.reason || '',
+        isDiscountOpen: false,
+      };
+    });
+
+    setCart(mappedCart);
+    setQtyDrafts({});
+
+    const initMethod =
+      editingInvoice.payments?.[0]?.method || (editingInvoice.isCredit ? 'crédit client' : 'espèces');
+    setPaymentMethod(initMethod);
+    setAmountReceived(editingInvoice.amountReceived ?? editingInvoice.amountPaid ?? editingInvoice.totalNet);
+    setPaymentReference(editingInvoice.payments?.[0]?.reference || '');
+    setSaleNotes(editingInvoice.notes || '');
+    if (editingInvoice.creditDueDate) {
+      setCreditDueDate(editingInvoice.creditDueDate);
+    }
+  }, [editingInvoice?.id]);
+
+  useEffect(() => {
+    if (skipNextAutoAmountRef.current) {
+      skipNextAutoAmountRef.current = false;
+      prevNetTotalRef.current = netTotal;
+      return;
+    }
     if (paymentMethod !== 'crédit client') {
       if (amountReceived === 0 || amountReceived === prevNetTotalRef.current) {
         setAmountReceived(netTotal);
@@ -401,6 +508,16 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
     }
     prevNetTotalRef.current = netTotal;
   }, [netTotal, paymentMethod]);
+
+  const handleExitEditMode = () => {
+    handleClearCart();
+    setSelectedCustomerId('cst-0');
+    setPaymentMethod('espèces');
+    setAmountReceived(0);
+    setPaymentReference('');
+    setSaleNotes('');
+    onCancelEditInvoice?.();
+  };
 
   // Handle Quick Client Creation
   const handleCreateCustomer = (e: React.FormEvent) => {
@@ -440,17 +557,25 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
       return;
     }
 
-    // Role discount verification per item
+    // Role discount verification per item (in edit mode, allow pre-existing authorized discount %)
     for (const item of cart) {
-      const itemGross = item.quantity * item.unitPrice;
+      const itemGross = Math.round(item.quantity * item.unitPrice);
       const itemDisc = item.discountAmount || 0;
       const itemPercent = itemGross > 0 ? (itemDisc / itemGross) * 100 : 0;
       if (itemPercent > roleDiscountLimit + 0.01) {
-        setErrorMsg(
-          `Remise refusée pour "${item.product.name}" : votre rôle (${currentUser.role}) ne peut pas accorder plus de ${roleDiscountLimit}%. Remise demandée : ${itemPercent.toFixed(1)}%.`
+        const oldMatching = editingInvoice?.items.find(
+          oi => oi.productId === item.product.id && (oi.saleMode || 'gros') === item.saleMode
         );
-        setIsSubmitting(false);
-        return;
+        const oldGross = oldMatching ? Math.round(oldMatching.quantity * oldMatching.unitPrice) : 0;
+        const oldDiscPercent = oldMatching && oldGross > 0 ? (oldMatching.discountAmount / oldGross) * 100 : 0;
+
+        if (!editingInvoice || itemPercent > oldDiscPercent + 0.05) {
+          setErrorMsg(
+            `Remise refusée pour "${item.product.name}" : votre rôle (${currentUser.role}) ne peut pas accorder plus de ${roleDiscountLimit}%. Remise demandée : ${itemPercent.toFixed(1)}%.`
+          );
+          setIsSubmitting(false);
+          return;
+        }
       }
     }
 
@@ -476,6 +601,55 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
       unit: item.unit,
       conversionFactor: item.conversionFactor,
     }));
+
+    if (editingInvoice) {
+      const updateRes = updateInvoice(editingInvoice.id, {
+        customerId: selectedCustomerId,
+        date: editingInvoice.date,
+        time: editingInvoice.time,
+        salesPointId:
+          currentUser.role === 'administrateur' || currentUser.role === 'developpeur'
+            ? targetSalesPointId
+            : editingInvoice.salesPointId,
+        items: saleItems.map(si => {
+          const oldMatch = editingInvoice.items.find(oi => oi.productId === si.productId);
+          return {
+            ...si,
+            cmpAtSale: oldMatch?.cmpAtSale,
+          };
+        }),
+        paymentMethod,
+        amountReceived: isCreditMode
+          ? amountReceived
+          : paymentMethod === 'espèces'
+          ? (amountReceived > 0 ? amountReceived : netTotal)
+          : effectivePaidAmount,
+        paymentReference,
+        creditDueDate: isCreditSale
+          ? creditDueDate || editingInvoice.creditDueDate || new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+          : undefined,
+        notes: saleNotes,
+        editReason: language === 'fr' ? 'Modification directe depuis la caisse POS' : 'Direct edit from POS checkout',
+      });
+
+      setIsSubmitting(false);
+
+      if (!updateRes.success) {
+        setErrorMsg(updateRes.error || (language === 'fr' ? 'Erreur lors de la mise à jour de la facture.' : 'Error updating invoice.'));
+      } else {
+        handleClearCart();
+        setSelectedCustomerId('cst-0');
+        setAmountReceived(0);
+        setPaymentReference('');
+        setSaleNotes('');
+        if (updateRes.invoice) {
+          onInvoiceUpdated?.(updateRes.invoice);
+          setLastInvoice(updateRes.invoice);
+          setShowReceiptModal(true);
+        }
+      }
+      return;
+    }
 
     const result = createSale(
       selectedCustomerId,
@@ -667,14 +841,15 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
             </div>
           ) : (
             filteredProducts.map(product => {
-              const isOutOfStock = product.stockCurrentBaseUnit <= 0;
+              const effectiveStock = getEffectiveStockBase(product.id, product.stockCurrentBaseUnit);
+              const isOutOfStock = effectiveStock <= 0;
               const isLowStock =
-                product.stockCurrentBaseUnit > 0 &&
-                product.stockCurrentBaseUnit <= product.minAlertThresholdBaseUnit;
+                effectiveStock > 0 &&
+                effectiveStock <= product.minAlertThresholdBaseUnit;
 
               // Total sacks available
               const unitsAvailable = Math.floor(
-                product.stockCurrentBaseUnit / (product.conversionFactor || 1)
+                effectiveStock / (product.conversionFactor || 1)
               );
               const allowDetail = Boolean(product.allowDetailSale);
               const detailPrice = product.detailPrice || Math.round(product.salePrice / (product.conversionFactor || 1));
@@ -730,7 +905,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                             {isOutOfStock
                               ? (language === 'fr' ? 'RUPTURE' : 'OUT OF STOCK')
                               : `${unitsAvailable} ${product.saleUnit}s (${formatNumber(
-                                  product.stockCurrentBaseUnit
+                                  effectiveStock
                                 )} ${product.baseUnit})`}
                           </span>
                         </div>
@@ -804,10 +979,37 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
       <div className={`w-full lg:w-[450px] xl:w-[480px] flex flex-col justify-between overflow-hidden shadow-xl shrink-0 border-l ${
         theme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-850'
       }`}>
-        {/* Cart Top: Customer selector & Sales Point */}
+        {/* Cart Top: Edit Mode Banner, Customer selector & Sales Point */}
         <div className={`p-3 border-b space-y-2 shrink-0 ${
           theme === 'dark' ? 'bg-slate-850 border-slate-800' : 'bg-slate-50 border-slate-200'
         }`}>
+          {editingInvoice && (
+            <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Edit className="w-4 h-4 text-amber-500 shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-bold text-amber-500 truncate">
+                    {language === 'fr'
+                      ? `Modification Facture ${editingInvoice.number}`
+                      : `Editing Invoice ${editingInvoice.number}`}
+                  </div>
+                  <div className="text-[10px] text-amber-600 dark:text-amber-300/80">
+                    {language === 'fr'
+                      ? 'Modifiez les articles, quantités ou paiements puis validez.'
+                      : 'Update items, quantities, or payment and save.'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleExitEditMode}
+                className="px-2 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-300 font-bold text-[10px] flex items-center gap-1 shrink-0 cursor-pointer transition"
+              >
+                <X className="w-3 h-3" />
+                <span>{language === 'fr' ? 'Annuler' : 'Exit'}</span>
+              </button>
+            </div>
+          )}
           {/* Admin / Dev Sales Point Selector */}
           {(currentUser.role === 'administrateur' || currentUser.role === 'developpeur') && (
             <div className={`p-2 rounded-lg border flex items-center justify-between gap-2 text-xs ${
@@ -977,7 +1179,9 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
               const itemDiscount = item.discountAmount || 0;
               const itemNet = Math.max(0, lineGross - itemDiscount);
               const baseInOtherLines = getBaseQtyInCartForProduct(item.product.id, item.id);
-              const remainingBaseForThisItem = Math.max(0, item.product.stockCurrentBaseUnit - baseInOtherLines);
+              const liveProd = products.find(p => p.id === item.product.id) || item.product;
+              const effectiveStock = getEffectiveStockBase(item.product.id, liveProd.stockCurrentBaseUnit);
+              const remainingBaseForThisItem = Math.max(0, effectiveStock - baseInOtherLines);
               const maxUnitsAvailable = item.saleMode === 'detail'
                 ? Math.round(remainingBaseForThisItem * 100) / 100
                 : Math.floor(remainingBaseForThisItem / (item.conversionFactor || 1));
@@ -1520,23 +1724,33 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={handleClearCart}
-                disabled={cart.length === 0}
+                onClick={editingInvoice ? handleExitEditMode : handleClearCart}
+                disabled={!editingInvoice && cart.length === 0}
                 className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-40 ${
                   theme === 'dark' ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
                 }`}
               >
-                {language === 'fr' ? 'Annuler' : 'Clear'}
+                {editingInvoice
+                  ? (language === 'fr' ? 'Quitter Édition' : 'Cancel Edit')
+                  : (language === 'fr' ? 'Annuler' : 'Clear')}
               </button>
 
               <button
                 type="button"
                 onClick={handleSubmitSale}
                 disabled={cart.length === 0 || isSubmitting}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                className={`flex-1 disabled:opacity-50 text-white py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer ${
+                  editingInvoice
+                    ? 'bg-amber-600 hover:bg-amber-500'
+                    : 'bg-emerald-600 hover:bg-emerald-500'
+                }`}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{language === 'fr' ? 'Valider la Vente' : 'Validate Sale'} ({formatFCFA(netTotal)})</span>
+                <span>
+                  {editingInvoice
+                    ? `${language === 'fr' ? 'Enregistrer Modification' : 'Save Invoice Changes'} (${formatFCFA(netTotal)})`
+                    : `${language === 'fr' ? 'Valider la Vente' : 'Validate Sale'} (${formatFCFA(netTotal)})`}
+                </span>
               </button>
             </div>
           </div>

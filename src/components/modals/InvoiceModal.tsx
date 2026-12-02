@@ -20,24 +20,24 @@ import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { formatFCFA, formatDate, formatDateTime, formatUnit } from '../../utils/formatters';
 import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
-import { EditInvoiceModal } from './EditInvoiceModal';
 import { DEFAULT_APP_LOGO } from '../../config/defaultLogo';
 
 interface InvoiceModalProps {
   invoice: Invoice | null;
   onClose: () => void;
   onOpenPaymentModal?: (invoice: Invoice) => void;
+  onEditInvoice?: (invoice: Invoice) => void;
 }
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   invoice: rawInvoice,
   onClose,
   onOpenPaymentModal,
+  onEditInvoice,
 }) => {
   const { invoices, settings, salesPoints, currentUser, cancelInvoiceWithCreditNote, theme, language } = useApp();
   const [printFormat, setPrintFormat] = useState<'a4' | 'ticket'>('a4');
   const [showReceiptThermalModal, setShowReceiptThermalModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
@@ -182,12 +182,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </button>
             )}
 
-            {canEdit && (
+            {canEdit && onEditInvoice && (
               <button
                 type="button"
-                onClick={() => setShowEditModal(true)}
+                onClick={() => onEditInvoice(invoice)}
                 className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 border border-amber-500/30 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                title={language === 'fr' ? 'Modifier cette facture' : 'Edit this invoice'}
+                title={language === 'fr' ? 'Modifier cette facture en caisse POS' : 'Edit this invoice in POS checkout'}
               >
                 <Edit className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{language === 'fr' ? 'Modifier' : 'Edit'}</span>
@@ -647,14 +647,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           invoice={invoice}
           onClose={() => setShowReceiptThermalModal(false)}
           isReprint={true}
-        />
-      )}
-
-      {/* Edit Invoice Modal */}
-      {showEditModal && (
-        <EditInvoiceModal
-          invoice={invoice}
-          onClose={() => setShowEditModal(false)}
         />
       )}
 

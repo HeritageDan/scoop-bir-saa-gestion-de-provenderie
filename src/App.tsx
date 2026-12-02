@@ -39,6 +39,7 @@ function AppContent() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [activeInvoiceForPrint, setActiveInvoiceForPrint] = useState<Invoice | null>(null);
   const [invoiceToSettle, setInvoiceToSettle] = useState<Invoice | null>(null);
+  const [invoiceToEditInPos, setInvoiceToEditInPos] = useState<Invoice | null>(null);
 
   React.useEffect(() => {
     const handleUrlChange = () => {
@@ -67,6 +68,12 @@ function AppContent() {
     setActiveInvoiceForPrint(null);
     setInvoiceToSettle(invoice);
     setCurrentTab('customers');
+  };
+
+  const handleEditInvoiceInPos = (invoice: Invoice) => {
+    setActiveInvoiceForPrint(null);
+    setInvoiceToEditInPos(invoice);
+    setCurrentTab('pos');
   };
 
   const handleSelectEntity = (type: string, id: string, extra?: any) => {
@@ -125,7 +132,12 @@ function AppContent() {
           )}
 
           {currentTab === 'pos' && (
-            <PosTerminal onSaleCompleted={handleSaleCompleted} />
+            <PosTerminal
+              onSaleCompleted={handleSaleCompleted}
+              editingInvoice={invoiceToEditInPos}
+              onCancelEditInvoice={() => setInvoiceToEditInPos(null)}
+              onInvoiceUpdated={() => setInvoiceToEditInPos(null)}
+            />
           )}
 
           {currentTab === 'products' && <ProductsManager />}
@@ -150,6 +162,7 @@ function AppContent() {
             <InvoicesManager
               onOpenInvoiceModal={inv => setActiveInvoiceForPrint(inv)}
               onOpenPaymentModal={inv => handleOpenPaymentFromInvoice(inv)}
+              onEditInvoice={handleEditInvoiceInPos}
             />
           )}
 
@@ -183,6 +196,7 @@ function AppContent() {
         invoice={activeInvoiceForPrint}
         onClose={() => setActiveInvoiceForPrint(null)}
         onOpenPaymentModal={handleOpenPaymentFromInvoice}
+        onEditInvoice={handleEditInvoiceInPos}
       />
 
       <DesktopInstallModal
