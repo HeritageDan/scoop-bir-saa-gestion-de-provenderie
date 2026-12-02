@@ -14,11 +14,13 @@ import {
   Calendar,
   Clock,
   UserCheck,
+  Edit,
 } from 'lucide-react';
 import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { formatFCFA, formatDate, formatDateTime, formatUnit } from '../../utils/formatters';
 import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
+import { EditInvoiceModal } from './EditInvoiceModal';
 import { DEFAULT_APP_LOGO } from '../../config/defaultLogo';
 
 interface InvoiceModalProps {
@@ -28,17 +30,19 @@ interface InvoiceModalProps {
 }
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({
-  invoice,
+  invoice: rawInvoice,
   onClose,
   onOpenPaymentModal,
 }) => {
-  const { settings, salesPoints, currentUser, cancelInvoiceWithCreditNote, theme, language } = useApp();
+  const { invoices, settings, salesPoints, currentUser, cancelInvoiceWithCreditNote, theme, language } = useApp();
   const [printFormat, setPrintFormat] = useState<'a4' | 'ticket'>('a4');
   const [showReceiptThermalModal, setShowReceiptThermalModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
 
+  const invoice = rawInvoice ? (invoices.find(i => i.id === rawInvoice.id) || rawInvoice) : null;
   if (!invoice) return null;
 
   const matchedSp = salesPoints.find(sp => sp.id === invoice.salesPointId);
@@ -68,6 +72,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
   const canCancel =
     (currentUser.role === 'responsable' || currentUser.role === 'administrateur' || currentUser.role === 'developpeur') &&
+    invoice.status !== 'annulée';
+
+  const canEdit =
+    currentUser.role !== 'magasinier' &&
     invoice.status !== 'annulée';
 
   return (
@@ -171,6 +179,18 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>{language === 'fr' ? 'Régler Solde' : 'Pay Balance'}</span>
+              </button>
+            )}
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowEditModal(true)}
+                className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 border border-amber-500/30 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                title={language === 'fr' ? 'Modifier cette facture' : 'Edit this invoice'}
+              >
+                <Edit className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{language === 'fr' ? 'Modifier' : 'Edit'}</span>
               </button>
             )}
 
@@ -627,6 +647,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           invoice={invoice}
           onClose={() => setShowReceiptThermalModal(false)}
           isReprint={true}
+        />
+      )}
+
+      {/* Edit Invoice Modal */}
+      {showEditModal && (
+        <EditInvoiceModal
+          invoice={invoice}
+          onClose={() => setShowEditModal(false)}
         />
       )}
 

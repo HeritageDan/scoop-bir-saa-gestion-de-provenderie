@@ -134,6 +134,31 @@ interface AppContextType {
     targetSalesPointId?: string
   ) => { success: boolean; invoiceId?: string; invoice?: Invoice; error?: string };
   cancelInvoiceWithCreditNote: (invoiceId: string, reason: string) => { success: boolean; error?: string };
+  updateInvoice: (
+    invoiceId: string,
+    payload: {
+      customerId: string;
+      date: string;
+      time: string;
+      salesPointId?: string;
+      items: {
+        productId: string;
+        quantity: number;
+        unitPrice: number;
+        discountAmount?: number;
+        saleMode: 'gros' | 'detail';
+        unit: UnitType;
+        conversionFactor: number;
+        cmpAtSale?: number;
+      }[];
+      paymentMethod: 'espèces' | 'virement' | 'paiement mobile' | 'crédit client';
+      amountReceived: number;
+      paymentReference?: string;
+      creditDueDate?: string;
+      notes?: string;
+      editReason?: string;
+    }
+  ) => { success: boolean; invoice?: Invoice; error?: string };
 
   // Payments / Debt settlements
   payments: Payment[];
@@ -2353,6 +2378,422 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, invoiceId, invoice: newInvoice };
   };
 
+  // Edit / Update an existing issued invoice with full stock, customer debt, payment & audit reconciliation
+  const updateInvoice = (
+    invoiceId: string,
+    payload: {
+      customerId: string;
+      date: string;
+      time: string;
+      salesPointId?: string;
+      items: {
+        productId: string;
+        quantity: number;
+        unitPrice: number;
+        discountAmount?: number;
+        saleMode: 'gros' | 'detail';
+        unit: UnitType;
+        conversionFactor: number;
+        cmpAtSale?: number;
+      }[];
+      paymentMethod: 'espèces' | 'virement' | 'paiement mobile' | 'crédit client';
+      amountReceived: number;
+      paymentReference?: string;
+      creditDueDate?: string;
+      notes?: string;
+      editReason?: string;
+    }
+  ): { success: boolean; invoice?: Invoice; error?: string } => {
+    const oldInvoice = invoices.find(i => i.id === invoiceId);
+    if (!oldInvoice) return { success: false, error: 'Facture non trouvée.' };
+    if (oldInvoice.status === 'annulée') {
+      return { success: false, error: 'Impossible de modifier une facture déjà annulée par avoir.' };
+    }
+    if (currentUser.role === 'magasinier') {
+      return { success: false, error: 'Votre rôle ne permet pas de modifier les factures de vente.' };
+    }
+
+    if (!payload.items || payload.items.length === 0) {
+      return { success: false, error: 'La facture doit contenir au moins un article. Utilisez l\'annulation pour la solder.' };
+    }
+
+    const newCustomer = customers.find(c => c.id === payload.customerId);
+    if (!newCustomer) {
+      return { success: false, error: 'Client sélectionné introuvable.' };
+    }
+
+    // 1. Validate discount ceiling per line against user's role (allowing pre-existing manager-approved discount %)
+    let allowedLimit = currentUser.discountLimitPercent;
+    if (currentUser.role === 'caissier') {
+      allowedLimit = settings.maxDiscountCaissier;
+    } else if (currentUser.role === 'responsable') {
+      allowedLimit = settings.maxDiscountResponsable;
+    } else if (currentUser.role === 'administrateur' || currentUser.role === 'developpeur') {
+      allowedLimit = 100;
+    }
+
+    for (const item of payload.items) {
+      if (item.quantity <= 0 || isNaN(item.quantity)) {
+        return { success: false, error: 'Toutes les quantités doivent être supérieures à zéro.' };
+      }
+      if (item.unitPrice < 0 || isNaN(item.unitPrice)) {
+        return { success: false, error: 'Les prix unitaires ne peuvent pas être négatifs.' };
+      }
+      const itemGross = Math.round(item.quantity * item.unitPrice);
+      const itemDisc = Math.min(itemGross, Math.max(0, item.discountAmount || 0));
+      const itemDiscPercent = itemGross > 0 ? (itemDisc / itemGross) * 100 : 0;
+
+      if (itemDiscPercent > allowedLimit + 0.01) {
+        const oldMatching = oldInvoice.items.find(
+          oi => oi.productId === item.productId && (oi.saleMode || 'gros') === item.saleMode
+        );
+        const oldGross = oldMatching ? Math.round(oldMatching.quantity * oldMatching.unitPrice) : 0;
+        const oldDiscPercent = oldMatching && oldGross > 0 ? (oldMatching.discountAmount / oldGross) * 100 : 0;
+        if (itemDiscPercent > oldDiscPercent + 0.05) {
+          const prod = products.find(p => p.id === item.productId);
+          return {
+            success: false,
+            error: `Remise refusée pour "${prod?.name || 'produit'}" : votre profil (${currentUser.role}) est limité à ${allowedLimit}%. Demandée : ${itemDiscPercent.toFixed(1)}%.`,
+          };
+        }
+      }
+    }
+
+    // 2. Reconcile Stock Differences per productId
+    const oldBaseByProduct: Record<string, number> = {};
+    for (const oi of oldInvoice.items) {
+      oldBaseByProduct[oi.productId] = Math.round(((oldBaseByProduct[oi.productId] || 0) + oi.quantityBaseUnit) * 1000) / 1000;
+    }
+
+    const newBaseByProduct: Record<string, number> = {};
+    for (const ni of payload.items) {
+      const prod = products.find(p => p.id === ni.productId);
+      if (!prod) {
+        return { success: false, error: `Produit introuvable (ID: ${ni.productId}).` };
+      }
+      const factor = ni.saleMode === 'detail' ? 1 : (ni.conversionFactor || prod.conversionFactor || 1);
+      const baseQty = Math.round(ni.quantity * factor * 1000) / 1000;
+      newBaseByProduct[ni.productId] = Math.round(((newBaseByProduct[ni.productId] || 0) + baseQty) * 1000) / 1000;
+    }
+
+    const allAffectedProductIds = Array.from(new Set([...Object.keys(oldBaseByProduct), ...Object.keys(newBaseByProduct)]));
+    for (const prodId of allAffectedProductIds) {
+      const prod = products.find(p => p.id === prodId);
+      if (!prod) continue;
+      const oldQty = oldBaseByProduct[prodId] || 0;
+      const newQty = newBaseByProduct[prodId] || 0;
+      // stockDelta > 0 returns stock to warehouse; stockDelta < 0 consumes additional stock
+      const stockDelta = Math.round((oldQty - newQty) * 1000) / 1000;
+      if (prod.stockCurrentBaseUnit + stockDelta < -0.0001) {
+        return {
+          success: false,
+          error: `Stock insuffisant pour "${prod.name}". Stock disponible en réserve : ${prod.stockCurrentBaseUnit} ${prod.baseUnit}, supplément demandé : ${Math.abs(stockDelta)} ${prod.baseUnit}.`,
+        };
+      }
+    }
+
+    // 3. Recompute financial totals & SaleItems
+    let subtotalGross = 0;
+    let finalTotalDiscount = 0;
+    let totalCOGS = 0;
+    const finalSaleItems: SaleItem[] = payload.items.map(ni => {
+      const prod = products.find(p => p.id === ni.productId)!;
+      const factor = ni.saleMode === 'detail' ? 1 : (ni.conversionFactor || prod.conversionFactor || 1);
+      const qtyBase = Math.round(ni.quantity * factor * 1000) / 1000;
+      const itemGross = Math.round(ni.quantity * ni.unitPrice);
+      const itemDisc = Math.min(itemGross, Math.max(0, Math.round(ni.discountAmount || 0)));
+      const itemNet = Math.max(0, itemGross - itemDisc);
+      const netUnitPrice = ni.quantity > 0 ? Math.round((itemNet / ni.quantity) * 100) / 100 : 0;
+
+      const oldMatching = oldInvoice.items.find(oi => oi.productId === ni.productId);
+      const cmpAtSale = ni.cmpAtSale ?? oldMatching?.cmpAtSale ?? prod.cmp;
+      const cogs = Math.round(cmpAtSale * qtyBase);
+      const grossMargin = itemNet - cogs;
+
+      subtotalGross += itemGross;
+      finalTotalDiscount += itemDisc;
+      totalCOGS += cogs;
+
+      return {
+        productId: prod.id,
+        productCode: prod.code,
+        productName: prod.name,
+        unit: ni.unit || (ni.saleMode === 'detail' ? prod.baseUnit : prod.saleUnit),
+        conversionFactor: factor,
+        quantity: Math.round(ni.quantity * 100) / 100,
+        quantityBaseUnit: qtyBase,
+        unitPrice: ni.unitPrice,
+        discountAmount: itemDisc,
+        netUnitPrice,
+        totalNet: itemNet,
+        cmpAtSale,
+        costOfGoodsSold: cogs,
+        grossMargin,
+        saleMode: ni.saleMode,
+      };
+    });
+
+    const totalNet = Math.max(0, subtotalGross - finalTotalDiscount);
+    const grossMargin = totalNet - totalCOGS;
+    const marginRateCost = totalCOGS > 0 ? Math.round((grossMargin / totalCOGS) * 1000) / 10 : 0;
+    const marginRateSales = totalNet > 0 ? Math.round((grossMargin / totalNet) * 1000) / 10 : 0;
+
+    // 4. Recompute Payment & Debt Balances
+    const isCashPayment = payload.paymentMethod === 'espèces';
+    const isCreditMode = payload.paymentMethod === 'crédit client';
+    const rawReceived = Math.max(0, Math.round(payload.amountReceived || 0));
+
+    const paidAmount = isCashPayment
+      ? Math.min(rawReceived, totalNet)
+      : isCreditMode
+      ? Math.min(rawReceived, totalNet)
+      : Math.min(rawReceived > 0 ? rawReceived : totalNet, totalNet);
+
+    const changeGiven = isCashPayment && rawReceived > totalNet ? rawReceived - totalNet : 0;
+    const remainingBalance = Math.max(0, totalNet - paidAmount);
+    const isCredit = remainingBalance > 0 || isCreditMode;
+
+    if (remainingBalance > 0 && newCustomer.id === 'cst-0') {
+      return {
+        success: false,
+        error: 'Une facture avec solde restant doit être associée à un client identifié, pas au "Client Comptant".',
+      };
+    }
+
+    if (remainingBalance > 0 && newCustomer.creditLimit > 0 && newCustomer.id !== 'cst-0') {
+      const projectedDebt =
+        newCustomer.id === oldInvoice.customerId
+          ? Math.max(0, newCustomer.currentDebt - oldInvoice.remainingBalance) + remainingBalance
+          : newCustomer.currentDebt + remainingBalance;
+
+      if (projectedDebt > newCustomer.creditLimit) {
+        return {
+          success: false,
+          error: `Plafond de crédit dépassé pour ${newCustomer.name}. Encours projeté: ${projectedDebt.toLocaleString()} FCFA, Plafond: ${newCustomer.creditLimit.toLocaleString()} FCFA.`,
+        };
+      }
+    }
+
+    const invoiceStatus: Invoice['status'] =
+      remainingBalance > 0 ? (paidAmount > 0 ? 'partielle' : 'crédit') : 'payée';
+
+    const now = new Date();
+    const nowStr = now.toISOString().replace('T', ' ').slice(0, 16);
+    const cleanReason = (payload.editReason && payload.editReason.trim()) || 'Correction de facture post-vente';
+
+    // Update Payment records cleanly
+    let updatedPayments: Payment[] = [];
+    if (paidAmount > 0) {
+      if ((oldInvoice.payments || []).length <= 1) {
+        const existingPmt = oldInvoice.payments?.[0];
+        updatedPayments = [
+          {
+            id: existingPmt?.id || `pay-${Date.now()}`,
+            invoiceId: oldInvoice.id,
+            invoiceNumber: oldInvoice.number,
+            customerId: newCustomer.id,
+            customerName: newCustomer.name,
+            amount: paidAmount,
+            method: payload.paymentMethod === 'crédit client' ? 'espèces' : payload.paymentMethod,
+            reference: payload.paymentReference ?? existingPmt?.reference ?? `MOD-${now.toTimeString().slice(0, 5).replace(':', '')}`,
+            date: `${payload.date} ${payload.time}`,
+            userId: existingPmt?.userId || currentUser.id,
+            userName: existingPmt?.userName || currentUser.name,
+            notes: remainingBalance > 0
+              ? `Acompte versé: ${paidAmount.toLocaleString()} FCFA, Solde dû: ${remainingBalance.toLocaleString()} FCFA`
+              : changeGiven > 0
+              ? `Espèces remises: ${rawReceived.toLocaleString()} FCFA, Monnaie rendue: ${changeGiven.toLocaleString()} FCFA`
+              : (payload.notes || 'Règlement facture'),
+          },
+        ];
+      } else {
+        // Multi-payment invoice: keep prior settlement trace, adjust first/delta safely so sum matches paidAmount
+        const basePayments = oldInvoice.payments.map(p => ({
+          ...p,
+          customerId: newCustomer.id,
+          customerName: newCustomer.name,
+        }));
+        const currentSum = basePayments.reduce((s, p) => s + p.amount, 0);
+        const diff = paidAmount - currentSum;
+        if (diff !== 0) {
+          basePayments[0] = {
+            ...basePayments[0],
+            amount: Math.max(0, basePayments[0].amount + diff),
+          };
+          const newSum = basePayments.reduce((s, p) => s + p.amount, 0);
+          if (newSum !== paidAmount) {
+            basePayments[basePayments.length - 1].amount = Math.max(
+              0,
+              basePayments[basePayments.length - 1].amount + (paidAmount - newSum)
+            );
+          }
+        }
+        updatedPayments = basePayments.filter(p => p.amount > 0);
+      }
+    }
+
+    // 5. Apply Stock Changes & Movements
+    const updatedProducts = [...products];
+    const adjustmentMovements: StockMovement[] = [];
+    const chosenSpId = payload.salesPointId || oldInvoice.salesPointId;
+    const chosenSp = salesPoints.find(s => s.id === chosenSpId);
+
+    allAffectedProductIds.forEach((prodId, idx) => {
+      const pIdx = updatedProducts.findIndex(p => p.id === prodId);
+      if (pIdx === -1) return;
+      const prod = updatedProducts[pIdx];
+      const oldQty = oldBaseByProduct[prodId] || 0;
+      const newQty = newBaseByProduct[prodId] || 0;
+      const stockDelta = Math.round((oldQty - newQty) * 1000) / 1000;
+
+      if (Math.abs(stockDelta) > 0.0001) {
+        const stockBefore = prod.stockCurrentBaseUnit;
+        const stockAfter = Math.max(0, Math.round((stockBefore + stockDelta) * 1000) / 1000);
+        updatedProducts[pIdx] = {
+          ...prod,
+          stockCurrentBaseUnit: stockAfter,
+          updatedAt: nowStr,
+        };
+        adjustmentMovements.push({
+          id: `mov-inv-edit-${Date.now()}-${idx}`,
+          productId: prod.id,
+          productCode: prod.code,
+          productName: prod.name,
+          type: 'correction d\'inventaire',
+          quantityBaseUnit: stockDelta,
+          unit: prod.baseUnit,
+          stockBefore,
+          stockAfter,
+          costUnitCMP: prod.cmp,
+          totalValue: Math.round(Math.abs(stockDelta) * prod.cmp),
+          salesPointId: chosenSpId,
+          salesPointName: chosenSp?.name || oldInvoice.salesPointName,
+          referenceDocument: oldInvoice.number,
+          userId: currentUser.id,
+          userName: currentUser.name,
+          justification: `Modification facture ${oldInvoice.number} (${cleanReason})`,
+          timestamp: nowStr,
+        });
+      }
+    });
+
+    // 6. Build Updated Invoice
+    const saleDiscountDetails: SaleDiscount | undefined =
+      finalTotalDiscount > 0
+        ? {
+            type: 'montant',
+            value: finalTotalDiscount,
+            calculatedAmount: finalTotalDiscount,
+            authorId: currentUser.id,
+            authorName: currentUser.name,
+            reason: cleanReason,
+            valueBefore: subtotalGross,
+            valueAfter: totalNet,
+          }
+        : undefined;
+
+    const updatedInvoice: Invoice = {
+      ...oldInvoice,
+      date: payload.date,
+      time: payload.time,
+      customerId: newCustomer.id,
+      customerName: newCustomer.name,
+      customerPhone: newCustomer.phone,
+      salesPointId: chosenSpId,
+      salesPointName: chosenSp?.name || oldInvoice.salesPointName,
+      items: finalSaleItems,
+      subtotalGross,
+      totalDiscount: finalTotalDiscount,
+      discountDetails: saleDiscountDetails,
+      totalNet,
+      totalCostOfGoodsSold: totalCOGS,
+      grossMargin,
+      marginRateCost,
+      marginRateSales,
+      payments: updatedPayments,
+      amountPaid: paidAmount,
+      amountReceived: isCashPayment ? rawReceived : paidAmount,
+      changeGiven,
+      remainingBalance,
+      status: invoiceStatus,
+      isCredit,
+      creditDueDate: isCredit
+        ? payload.creditDueDate || oldInvoice.creditDueDate || new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+        : undefined,
+      notes: payload.notes,
+      updatedAt: nowStr,
+    };
+
+    // 7. Persist State Updates Atomically
+    setProducts(updatedProducts);
+    productsRef.current = updatedProducts;
+    localStorage.setItem('provenda_products', JSON.stringify(updatedProducts));
+
+    if (adjustmentMovements.length > 0) {
+      setStockMovements(prev => {
+        const next = [...adjustmentMovements, ...prev];
+        localStorage.setItem('provenda_stock_movements', JSON.stringify(next));
+        return next;
+      });
+      adjustmentMovements.forEach(m => upsertRecordToSupabase('stock_movements', m).catch(() => {}));
+    }
+    allAffectedProductIds.forEach(pid => {
+      const p = updatedProducts.find(prod => prod.id === pid);
+      if (p) upsertRecordToSupabase('products', p).catch(() => {});
+    });
+
+    // Update Customer Debt
+    const updatedCustomersToSync: Customer[] = [];
+    setCustomers(prev => {
+      const next = prev.map(c => {
+        if (oldInvoice.customerId === newCustomer.id) {
+          if (c.id === newCustomer.id && c.id !== 'cst-0') {
+            const diff = remainingBalance - oldInvoice.remainingBalance;
+            if (diff !== 0) {
+              const upd = { ...c, currentDebt: Math.max(0, c.currentDebt + diff) };
+              updatedCustomersToSync.push(upd);
+              return upd;
+            }
+          }
+        } else {
+          if (c.id === oldInvoice.customerId && c.id !== 'cst-0' && oldInvoice.remainingBalance > 0) {
+            const upd = { ...c, currentDebt: Math.max(0, c.currentDebt - oldInvoice.remainingBalance) };
+            updatedCustomersToSync.push(upd);
+            return upd;
+          }
+          if (c.id === newCustomer.id && c.id !== 'cst-0' && remainingBalance > 0) {
+            const upd = { ...c, currentDebt: c.currentDebt + remainingBalance };
+            updatedCustomersToSync.push(upd);
+            return upd;
+          }
+        }
+        return c;
+      });
+      localStorage.setItem('provenda_customers', JSON.stringify(next));
+      return next;
+    });
+    updatedCustomersToSync.forEach(c => upsertRecordToSupabase('customers', c).catch(() => {}));
+
+    setInvoices(prev => {
+      const next = prev.map(i => (i.id === invoiceId ? updatedInvoice : i));
+      localStorage.setItem('provenda_invoices', JSON.stringify(next));
+      return next;
+    });
+    upsertRecordToSupabase('invoices', updatedInvoice).catch(() => {});
+
+    // 8. Audit Log
+    addAuditLog(
+      'MODIFICATION_FACTURE',
+      `Facture: ${oldInvoice.number}`,
+      oldInvoice.id,
+      `Client: ${oldInvoice.customerName}, Net: ${oldInvoice.totalNet.toLocaleString()} FCFA, Payé: ${oldInvoice.amountPaid.toLocaleString()} FCFA, Solde: ${oldInvoice.remainingBalance.toLocaleString()} FCFA`,
+      `Client: ${updatedInvoice.customerName}, Net: ${updatedInvoice.totalNet.toLocaleString()} FCFA, Payé: ${updatedInvoice.amountPaid.toLocaleString()} FCFA, Solde: ${updatedInvoice.remainingBalance.toLocaleString()} FCFA`,
+      cleanReason
+    );
+
+    return { success: true, invoice: updatedInvoice };
+  };
+
   // Non-destructive Invoice Cancellation / Credit Note (Section 10 & Criterion #10)
   const cancelInvoiceWithCreditNote = (invoiceId: string, reason: string): { success: boolean; error?: string } => {
     const invoice = invoices.find(i => i.id === invoiceId);
@@ -3458,6 +3899,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         allInvoices: invoices,
         creditNotes,
         createSale,
+        updateInvoice,
         cancelInvoiceWithCreditNote,
         payments,
         recordDebtPayment,
