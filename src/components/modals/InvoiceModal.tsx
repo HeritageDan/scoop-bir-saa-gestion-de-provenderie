@@ -77,7 +77,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     >
       {/* Modal Container */}
       <div
-        className={`w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border animate-in fade-in zoom-in-95 duration-150 ${
+        className={`w-full ${printFormat === 'ticket' ? 'max-w-5xl' : 'max-w-4xl'} rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border animate-in fade-in zoom-in-95 duration-150 ${
           theme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-stone-50 border-stone-200'
         }`}
         onClick={e => e.stopPropagation()}
@@ -140,7 +140,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : theme === 'dark' ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {language === 'fr' ? 'Ticket DL (220×110)' : 'DL Envelope Receipt'}
+                {language === 'fr' ? 'Ticket Env #10' : 'Env #10 Receipt'}
               </button>
             </div>
 
@@ -155,7 +155,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <button
               onClick={() => setShowReceiptThermalModal(true)}
               className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition cursor-pointer border border-slate-700"
-              title={language === 'fr' ? 'Aperçu & impression Ticket POS (Enveloppe DL 220×110 / 80 / 58 mm)' : 'Preview & print POS Receipt (Envelope DL 220×110 / 80 / 58 mm)'}
+              title={language === 'fr' ? 'Aperçu & impression Ticket POS (Enveloppe #10 / 80 / 58 mm)' : 'Preview & print POS Receipt (Envelope #10 / 80 / 58 mm)'}
             >
               <Receipt className="w-3.5 h-3.5 text-emerald-400" />
               <span>{language === 'fr' ? 'Ticket POS' : 'POS Ticket'}</span>
@@ -479,11 +479,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
-          {/* FORMAT TICKET ENVELOPPE DL (220mm x 110mm) */}
+          {/* FORMAT TICKET ENVELOPPE #10 (9.5" x 4.125" ≈ 241mm x 105mm) */}
           {printFormat === 'ticket' && (
             <div
               id="printable-invoice-ticket"
-              className="w-full max-w-[832px] min-h-[416px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-[10px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
+              className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-[10px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
             >
               <div>
                 {/* Header */}
@@ -568,7 +568,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <div className="flex-1 text-[10px] text-slate-600 space-y-1">
                   <p>{settings.ticketFooterNotice}</p>
                   <p>{language === 'fr' ? 'Merci pour votre confiance !' : 'Thank you for your business!'}</p>
-                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Enveloppe DL 220×110 mm)</div>
+                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Enveloppe #10 · 9.5"×4.125")</div>
                 </div>
 
                 <div className="min-w-[260px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[10.5px]">
@@ -630,7 +630,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         <style>{`
           @media print {
             @page {
-              size: 220mm 110mm;
+              size: 9.5in 4.125in;
               margin: 4mm;
             }
             body * {
@@ -643,11 +643,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               position: fixed !important;
               left: 0 !important;
               top: 0 !important;
-              width: 212mm !important;
-              max-width: 212mm !important;
-              min-height: 102mm !important;
+              width: 230mm !important;
+              max-width: 230mm !important;
+              min-height: 95mm !important;
               margin: 0 !important;
-              padding: 2.5mm 4mm !important;
+              padding: 2mm 4mm !important;
             }
           }
         `}</style>

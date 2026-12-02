@@ -424,7 +424,7 @@ export interface CompanySettings {
   logoUrl?: string; // Base64 data URL ou URL d'image personnalisée
 }
 
-export type ReceiptPaperWidth = 'envelope-dl' | '58mm' | '80mm';
+export type ReceiptPaperWidth = 'envelope-10' | '58mm' | '80mm';
 
 export interface ReceiptPrinterConfig {
   autoPrintOnSale: boolean;
@@ -440,6 +440,7 @@ export interface ReceiptPrinterConfig {
   soundBeepOnPrint: boolean;
   migratedToHalfA4?: boolean;
   migratedToEnvelopeDL?: boolean;
+  migratedToEnvelope10?: boolean;
 }
 
 export interface AppNotification {

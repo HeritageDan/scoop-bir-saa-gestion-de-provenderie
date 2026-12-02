@@ -14,7 +14,7 @@ import { DEFAULT_APP_LOGO } from '../config/defaultLogo';
 
 export const DEFAULT_PRINTER_CONFIG: ReceiptPrinterConfig = {
   autoPrintOnSale: true,
-  paperWidth: 'envelope-dl',
+  paperWidth: 'envelope-10',
   printerName: 'Imprimante Windows par défaut',
   numberOfCopies: 1,
   headerMessage: 'SCOOPS BIR SAA — Provenderie & Élevage',
@@ -24,6 +24,7 @@ export const DEFAULT_PRINTER_CONFIG: ReceiptPrinterConfig = {
   soundBeepOnPrint: true,
   migratedToHalfA4: true,
   migratedToEnvelopeDL: true,
+  migratedToEnvelope10: true,
 };
 
 const STORAGE_KEY = 'coops_receipt_printer_config';
@@ -37,13 +38,18 @@ export const getPrinterConfig = (): ReceiptPrinterConfig => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (!parsed.migratedToEnvelopeDL || (parsed.paperWidth as string) === 'half-a4') {
+      if (
+        !parsed.migratedToEnvelope10 ||
+        (parsed.paperWidth as string) === 'half-a4' ||
+        (parsed.paperWidth as string) === 'envelope-dl'
+      ) {
         const upgraded: ReceiptPrinterConfig = {
           ...DEFAULT_PRINTER_CONFIG,
           ...parsed,
-          paperWidth: 'envelope-dl',
+          paperWidth: 'envelope-10',
           migratedToHalfA4: true,
           migratedToEnvelopeDL: true,
+          migratedToEnvelope10: true,
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
         return upgraded;
@@ -101,7 +107,7 @@ export const getAvailablePrinters = async (): Promise<string[]> => {
 };
 
 /**
- * Generates HTML optimized for Envelope DL (220mm x 110mm) or 58mm / 80mm thermal roll
+ * Generates HTML optimized for Envelope #10 (9.5" x 4.125" ≈ 241mm x 105mm) or 58mm / 80mm thermal roll
  */
 export const buildThermalReceiptHtml = (
   invoice: Invoice,
@@ -111,10 +117,14 @@ export const buildThermalReceiptHtml = (
   language: 'fr' | 'en' = 'fr'
 ): string => {
   const isEn = language === 'en';
-  const isEnvelopeDL = !config.paperWidth || config.paperWidth === 'envelope-dl' || (config.paperWidth as string) === 'half-a4';
+  const isEnvelope10 =
+    !config.paperWidth ||
+    config.paperWidth === 'envelope-10' ||
+    (config.paperWidth as string) === 'envelope-dl' ||
+    (config.paperWidth as string) === 'half-a4';
   const is58mm = config.paperWidth === '58mm';
-  const widthMm = isEnvelopeDL ? '220mm' : is58mm ? '58mm' : '80mm';
-  const contentWidthMm = isEnvelopeDL ? '212mm' : is58mm ? '48mm' : '72mm';
+  const widthMm = isEnvelope10 ? '241mm' : is58mm ? '58mm' : '80mm';
+  const contentWidthMm = isEnvelope10 ? '230mm' : is58mm ? '48mm' : '72mm';
   const fontSize = is58mm ? '10px' : '11px';
   const titleSize = is58mm ? '13px' : '15px';
   const subTotalGross = invoice.subtotalGross || invoice.totalNet;
@@ -148,22 +158,22 @@ export const buildThermalReceiptHtml = (
   const barcodeNumber = invoice.number.replace(/[^A-Za-z0-9]/g, '');
   const effectiveReceiptLogo = settings.logoUrl || DEFAULT_APP_LOGO;
 
-  // Envelope DL Format (220mm x 110mm)
-  if (isEnvelopeDL) {
-    const dlItemsHtml = invoice.items
+  // Envelope #10 Format (9.5" x 4.125" ≈ 241mm x 105mm)
+  if (isEnvelope10) {
+    const env10ItemsHtml = invoice.items
       .map((item, idx) => {
         const lineTotal = item.totalNet ?? Math.round(item.quantity * item.unitPrice);
         const unitLabel = formatUnit(item.unit, language);
         return `
           <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 2.5px 5px; color: #64748b; font-family: monospace; font-size: 9px;">${idx + 1}</td>
-            <td style="padding: 2.5px 5px; font-weight: 600; color: #0f172a;">
+            <td style="padding: 2px 5px; color: #64748b; font-family: monospace; font-size: 9px;">${idx + 1}</td>
+            <td style="padding: 2px 5px; font-weight: 600; color: #0f172a;">
               ${item.productName}
               ${item.discountAmount > 0 ? `<span style="font-size: 8.5px; color: #b45309; margin-left: 4px;">(${isEn ? 'Disc' : 'Rem'}: -${formatFCFA(item.discountAmount)})</span>` : ''}
             </td>
-            <td style="padding: 2.5px 5px; text-align: center; font-weight: 700; white-space: nowrap;">${item.quantity} ${unitLabel}</td>
-            <td style="padding: 2.5px 5px; text-align: right; font-family: monospace; white-space: nowrap;">${formatFCFA(item.unitPrice)}</td>
-            <td style="padding: 2.5px 5px; text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; white-space: nowrap;">${formatFCFA(lineTotal)}</td>
+            <td style="padding: 2px 5px; text-align: center; font-weight: 700; white-space: nowrap;">${item.quantity} ${unitLabel}</td>
+            <td style="padding: 2px 5px; text-align: right; font-family: monospace; white-space: nowrap;">${formatFCFA(item.unitPrice)}</td>
+            <td style="padding: 2px 5px; text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; white-space: nowrap;">${formatFCFA(lineTotal)}</td>
           </tr>
         `;
       })
@@ -181,23 +191,23 @@ export const buildThermalReceiptHtml = (
         <title>${isEn ? 'Receipt' : 'Ticket'} ${invoice.number}</title>
         <style>
           @page {
-            size: 220mm 110mm;
+            size: 9.5in 4.125in;
             margin: 4mm;
           }
           @media print {
             html, body {
-              width: 220mm;
-              height: 110mm;
+              width: 9.5in;
+              height: 4.125in;
               margin: 0 !important;
               padding: 0 !important;
               background: #fff !important;
               color: #0f172a !important;
             }
-            .envelope-dl-sheet {
-              width: 212mm !important;
-              min-height: 102mm !important;
+            .envelope-10-sheet {
+              width: 230mm !important;
+              min-height: 95mm !important;
               margin: 0 auto !important;
-              padding: 2.5mm 4mm !important;
+              padding: 2mm 4mm !important;
               box-shadow: none !important;
               border: 1px solid #cbd5e1 !important;
             }
@@ -206,7 +216,7 @@ export const buildThermalReceiptHtml = (
           body {
             font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
             font-size: 9.5px;
-            line-height: 1.22;
+            line-height: 1.2;
             color: #0f172a;
             background: #fff;
             margin: 0;
@@ -214,11 +224,11 @@ export const buildThermalReceiptHtml = (
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
-          .envelope-dl-sheet {
-            width: 212mm;
-            min-height: 102mm;
+          .envelope-10-sheet {
+            width: 230mm;
+            min-height: 95mm;
             margin: 0 auto;
-            padding: 2.5mm 4mm;
+            padding: 2mm 4mm;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -230,16 +240,16 @@ export const buildThermalReceiptHtml = (
         </style>
       </head>
       <body>
-        <div class="envelope-dl-sheet">
+        <div class="envelope-10-sheet">
           <div>
-            <!-- Top Header Row (Envelope DL 220 x 110 mm) -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #0f172a; padding-bottom: 2mm; margin-bottom: 2mm; gap: 5mm;">
+            <!-- Top Header Row (Envelope #10: 9.5" x 4.125" / 241 x 105 mm) -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #0f172a; padding-bottom: 1.8mm; margin-bottom: 1.8mm; gap: 5mm;">
               <div style="display: flex; align-items: flex-start; gap: 2.5mm; flex: 1;">
                 ${config.showLogo && effectiveReceiptLogo ? `
-                  <img src="${effectiveReceiptLogo}" alt="${settings.name || 'SCOOPS BIR SAA'}" style="height: 11mm; width: 11mm; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1px; background: #fff;" />
+                  <img src="${effectiveReceiptLogo}" alt="${settings.name || 'SCOOPS BIR SAA'}" style="height: 10.5mm; width: 10.5mm; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1px; background: #fff;" />
                 ` : ''}
                 <div>
-                  <div style="font-size: 12.5px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #065f46;">${settings.name || 'SCOOPS BIR SAA'}</div>
+                  <div style="font-size: 12px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #065f46;">${settings.name || 'SCOOPS BIR SAA'}</div>
                   <div style="font-size: 8.5px; color: #475569;">
                     ${settings.legalStatus ? `<b>${settings.legalStatus}</b>` : ''}${settings.legalStatus && fullAddress ? ' · ' : ''}${fullAddress || ''}
                   </div>
@@ -252,15 +262,15 @@ export const buildThermalReceiptHtml = (
               </div>
 
               <!-- Right Document Metadata & Customer Box -->
-              <div style="min-width: 78mm; text-align: right;">
+              <div style="min-width: 82mm; text-align: right;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 6px;">
                   ${isReprint ? `<span style="font-size: 8px; font-weight: 800; color: #b45309;">*** ${isEn ? 'DUPLICATE' : 'DUPLICATA'} ***</span>` : ''}
-                  <span style="display: inline-block; background: #0f172a; color: #fff; font-weight: 800; font-size: 9px; padding: 1.5px 6px; border-radius: 3px; letter-spacing: 0.4px;">
+                  <span style="display: inline-block; background: #0f172a; color: #fff; font-weight: 800; font-size: 8.5px; padding: 1.5px 6px; border-radius: 3px; letter-spacing: 0.4px;">
                     ${isEn ? 'CASH RECEIPT' : 'TICKET DE CAISSE'}
                   </span>
-                  <span style="font-size: 11px; font-weight: 900; font-family: monospace;">N° ${invoice.number}</span>
+                  <span style="font-size: 10.5px; font-weight: 900; font-family: monospace;">N° ${invoice.number}</span>
                 </div>
-                <div style="font-size: 8.5px; color: #334155; margin-top: 1.5px;">
+                <div style="font-size: 8.5px; color: #334155; margin-top: 1px;">
                   ${isEn ? 'Date:' : 'Date :'} <b>${formatDate(invoice.date)}</b> ${invoice.time || '10:00'} · ${isEn ? 'Cashier:' : 'Caissier :'} <b>${invoice.userName}</b>
                 </div>
                 <div style="margin-top: 1.5px; padding: 1.5px 5px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 3px; text-align: left; font-size: 8.5px;">
@@ -275,21 +285,21 @@ export const buildThermalReceiptHtml = (
             <table>
               <thead>
                 <tr style="background: #f1f5f9; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; font-size: 8.5px; text-transform: uppercase; color: #334155;">
-                  <th style="padding: 2.5px 5px; text-align: left; width: 22px;">#</th>
-                  <th style="padding: 2.5px 5px; text-align: left;">${isEn ? 'Description' : 'Désignation'}</th>
-                  <th style="padding: 2.5px 5px; text-align: center;">${isEn ? 'Qty' : 'Qté'}</th>
-                  <th style="padding: 2.5px 5px; text-align: right;">${isEn ? 'Unit Price' : 'P.U'}</th>
-                  <th style="padding: 2.5px 5px; text-align: right;">${isEn ? 'Total' : 'Total Net'}</th>
+                  <th style="padding: 2px 5px; text-align: left; width: 22px;">#</th>
+                  <th style="padding: 2px 5px; text-align: left;">${isEn ? 'Description' : 'Désignation'}</th>
+                  <th style="padding: 2px 5px; text-align: center;">${isEn ? 'Qty' : 'Qté'}</th>
+                  <th style="padding: 2px 5px; text-align: right;">${isEn ? 'Unit Price' : 'P.U'}</th>
+                  <th style="padding: 2px 5px; text-align: right;">${isEn ? 'Total' : 'Total Net'}</th>
                 </tr>
               </thead>
-              <tbody style="font-size: 9.5px;">
-                ${dlItemsHtml}
+              <tbody style="font-size: 9px;">
+                ${env10ItemsHtml}
               </tbody>
             </table>
           </div>
 
           <!-- Bottom Row: Payment Info + Notice (Left) & Totals Box (Right) -->
-          <div style="border-top: 1.5px solid #0f172a; padding-top: 2mm; margin-top: 2mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 5mm;">
+          <div style="border-top: 1.5px solid #0f172a; padding-top: 1.8mm; margin-top: 1.8mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 5mm;">
             <div style="flex: 1; font-size: 8.5px; color: #334155;">
               <div>
                 <span style="font-weight: 700;">${isEn ? 'Payment:' : 'Règlement :'}</span>
@@ -297,11 +307,11 @@ export const buildThermalReceiptHtml = (
                 ${invoice.payments?.[0]?.reference ? `<span style="font-family: monospace; color: #475569;"> · Réf: ${invoice.payments[0].reference}</span>` : ''}
                 ${isCredit && invoice.creditDueDate ? `<span style="color: #b45309; font-weight: 700;"> · ${isEn ? 'Due:' : 'Échéance :'} ${formatDate(invoice.creditDueDate)}</span>` : ''}
               </div>
-              <div style="font-size: 8px; color: #475569; margin-top: 1.5px; line-height: 1.25;">
+              <div style="font-size: 8px; color: #475569; margin-top: 1px; line-height: 1.2;">
                 ${config.footerMessage || settings.ticketFooterNotice || (isEn ? 'Thank you for your trust!' : 'Merci de votre fidélité !')}
               </div>
               ${config.showBarcode ? `
-                <div style="margin-top: 2px; display: flex; align-items: center; gap: 5px;">
+                <div style="margin-top: 1.5px; display: flex; align-items: center; gap: 5px;">
                   <span style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 11px; letter-spacing: 1.5px;">*${barcodeNumber}*</span>
                   <span style="font-size: 7.5px; color: #64748b; font-family: monospace;">${invoice.number}</span>
                 </div>
@@ -309,7 +319,7 @@ export const buildThermalReceiptHtml = (
             </div>
 
             <!-- Totals Box -->
-            <div style="min-width: 74mm; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1.8mm 3mm; background: #f8fafc; font-size: 9px;">
+            <div style="min-width: 78mm; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1.5mm 3mm; background: #f8fafc; font-size: 9px;">
               ${discountTotal > 0 ? `
                 <div style="display: flex; justify-content: space-between; margin-bottom: 1px; color: #475569;">
                   <span>${isEn ? 'Gross Subtotal:' : 'Sous-total brut :'}</span>
@@ -320,12 +330,12 @@ export const buildThermalReceiptHtml = (
                   <span style="font-family: monospace;">-${formatFCFA(discountTotal)}</span>
                 </div>
               ` : ''}
-              <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; padding: 1.5px 0; margin: 1px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; color: #0f172a;">
+              <div style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 900; padding: 1px 0; margin: 1px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; color: #0f172a;">
                 <span>${isEn ? 'NET TO PAY:' : 'NET À PAYER :'}</span>
                 <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
               </div>
               ${isCredit ? `
-                <div style="display: flex; justify-content: space-between; margin-top: 1.5px; font-weight: 700;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 700;">
                   <span>${isEn ? 'Downpayment paid:' : 'Acompte versé :'}</span>
                   <span style="font-family: monospace;">${formatFCFA(amountPaid)}</span>
                 </div>
@@ -334,7 +344,7 @@ export const buildThermalReceiptHtml = (
                   <span style="font-family: monospace;">${formatFCFA(remainingDue)}</span>
                 </div>
               ` : mainPaymentMethod === 'espèces' ? `
-                <div style="display: flex; justify-content: space-between; margin-top: 1.5px;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1px;">
                   <span>${isEn ? 'Cash Received:' : 'Espèces reçues :'}</span>
                   <span style="font-family: monospace; font-weight: 700;">${formatFCFA(amountReceived)}</span>
                 </div>
@@ -350,7 +360,7 @@ export const buildThermalReceiptHtml = (
                   </div>
                 `}
               ` : `
-                <div style="display: flex; justify-content: space-between; margin-top: 1.5px; font-weight: 700;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 700;">
                   <span>${isEn ? 'Amount Paid:' : 'Montant réglé :'}</span>
                   <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
                 </div>
@@ -724,10 +734,13 @@ export const printReceipt = async (
           ? '58mm'
           : activeConfig.paperWidth === '80mm'
           ? '80mm'
-          : '220mm';
+          : '9.5in';
       iframe.style.height =
-        activeConfig.paperWidth === 'envelope-dl' || (activeConfig.paperWidth as string) === 'half-a4' || !activeConfig.paperWidth
-          ? '110mm'
+        activeConfig.paperWidth === 'envelope-10' ||
+        (activeConfig.paperWidth as string) === 'envelope-dl' ||
+        (activeConfig.paperWidth as string) === 'half-a4' ||
+        !activeConfig.paperWidth
+          ? '4.125in'
           : '100px';
       iframe.style.border = 'none';
       document.body.appendChild(iframe);
