@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { formatFCFA, formatDate, formatDateTime } from '../../utils/formatters';
+import { formatFCFA, formatDate, formatDateTime, formatUnit } from '../../utils/formatters';
 import { ReceiptPrintModal } from '../receipts/ReceiptPrintModal';
 import { DEFAULT_APP_LOGO } from '../../config/defaultLogo';
 
@@ -140,7 +140,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     : theme === 'dark' ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {language === 'fr' ? 'Ticket 80mm' : '80mm Receipt'}
+                {language === 'fr' ? 'Ticket ½ A4' : 'Half-A4 Receipt'}
               </button>
             </div>
 
@@ -155,7 +155,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <button
               onClick={() => setShowReceiptThermalModal(true)}
               className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition cursor-pointer border border-slate-700"
-              title={language === 'fr' ? 'Imprimer sur imprimante thermique 58/80 mm' : 'Print on 58/80 mm thermal printer'}
+              title={language === 'fr' ? 'Aperçu & impression Ticket POS (Demi-A4 / 80 / 58 mm)' : 'Preview & print POS Receipt (Half-A4 / 80 / 58 mm)'}
             >
               <Receipt className="w-3.5 h-3.5 text-emerald-400" />
               <span>{language === 'fr' ? 'Ticket POS' : 'POS Ticket'}</span>
@@ -479,81 +479,137 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           )}
 
-          {/* FORMAT TICKET THERMIQUE 80MM */}
+          {/* FORMAT TICKET DEMI-A4 (210mm x 148mm ENVELOPPE) */}
           {printFormat === 'ticket' && (
             <div
               id="printable-invoice-ticket"
-              className="w-80 bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-200 font-mono text-[11px] leading-tight print:shadow-none print:border-none print:m-0 print:p-2"
+              className="w-full max-w-[794px] min-h-[530px] bg-white text-slate-900 p-5 sm:p-6 rounded-lg shadow-md border border-slate-300 font-sans text-[11px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
             >
-              <div className="text-center pb-2 border-b border-dashed border-slate-400">
-                <div className="font-black text-sm uppercase">{settings.name}</div>
-                {companyFullAddress && <div className="text-[10px]">{companyFullAddress}</div>}
-                <div className="text-[10px]">{language === 'fr' ? 'Tél :' : 'Tel:'} {settings.phone1} {settings.phone2 ? `/ ${settings.phone2}` : ''}</div>
-                <div className="text-[9px] mt-0.5">NIF: {settings.taxId} | RCCM: {settings.tradeRegisterNumber}</div>
-                {displaySalesPointName && (
-                  <div className="text-[9px] font-bold text-emerald-800 mt-0.5">
-                    {language === 'fr' ? 'Point de vente :' : 'Sales Point:'} {displaySalesPointName}
-                  </div>
-                )}
-              </div>
-
-              <div className="py-2 border-b border-dashed border-slate-400 text-[10px]">
-                <div>
-                  {language === 'fr' ? 'TICKET :' : 'RECEIPT:'} <span className="font-bold">{invoice.number}</span>
-                </div>
-                <div>
-                  DATE : {formatDate(invoice.date)} {invoice.time}
-                </div>
-                <div>{language === 'fr' ? 'CAISSIER :' : 'CASHIER:'} {invoice.userName}</div>
-                <div>{language === 'fr' ? 'CLIENT :' : 'CUSTOMER:'} {invoice.customerName}</div>
-              </div>
-
-              <div className="py-2 border-b border-dashed border-slate-400">
-                {invoice.items.map((item, idx) => (
-                  <div key={idx} className="mb-1.5">
-                    <div className="font-bold truncate">{item.productName}</div>
-                    <div className="flex justify-between text-[10px]">
-                      <span>
-                        {item.quantity} {item.unit} x {item.unitPrice.toLocaleString('fr-FR')}
-                      </span>
-                      <span>{item.totalNet.toLocaleString('fr-FR')} FCFA</span>
+              <div>
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-slate-900 pb-3 mb-3">
+                  <div className="flex items-start gap-3 flex-1">
+                    <img
+                      src={settings.logoUrl || DEFAULT_APP_LOGO}
+                      alt={settings.name}
+                      className="w-14 h-14 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="font-black text-sm uppercase text-emerald-800">{settings.name}</div>
+                      {settings.legalStatus && <div className="text-[10px] font-semibold text-slate-600">{settings.legalStatus}</div>}
+                      {companyFullAddress && <div className="text-[10px] text-slate-700">{companyFullAddress}</div>}
+                      <div className="text-[10px] text-slate-600">
+                        {language === 'fr' ? 'Tél :' : 'Tel:'} {settings.phone1} {settings.phone2 ? `/ ${settings.phone2}` : ''} · NIF: {settings.taxId} | RCCM: {settings.tradeRegisterNumber}
+                      </div>
+                      {displaySalesPointName && (
+                        <div className="text-[10px] font-bold text-emerald-800">
+                          {language === 'fr' ? 'Point de vente :' : 'Sales Point:'} {displaySalesPointName}
+                        </div>
+                      )}
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <div className="py-2 border-b border-dashed border-slate-400 space-y-1 text-right text-[11px]">
-                <div className="flex justify-between">
-                  <span>{language === 'fr' ? 'BRUT :' : 'GROSS:'}</span>
-                  <span>{invoice.subtotalGross.toLocaleString('fr-FR')} FCFA</span>
-                </div>
-                {invoice.totalDiscount > 0 && (
-                  <div className="flex justify-between font-bold">
-                    <span>{language === 'fr' ? 'REMISE :' : 'DISCOUNT:'}</span>
-                    <span>-{invoice.totalDiscount.toLocaleString('fr-FR')} FCFA</span>
+                  <div className="min-w-[230px] text-right space-y-1">
+                    <div className="inline-block bg-slate-900 text-white px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider">
+                      {language === 'fr' ? 'REÇU / TICKET DE CAISSE' : 'CASH RECEIPT'}
+                    </div>
+                    <div className="text-xs font-black font-mono">N° {invoice.number}</div>
+                    <div className="text-[10px] text-slate-700">
+                      {formatDate(invoice.date)} {invoice.time} · {language === 'fr' ? 'Caissier :' : 'Cashier:'} <b>{invoice.userName}</b>
+                    </div>
+                    <div className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-left text-[10px]">
+                      <span className="text-slate-500 font-bold">{language === 'fr' ? 'CLIENT :' : 'CUSTOMER:'}</span>{' '}
+                      <b>{invoice.customerName}</b>
+                      {invoice.customerPhone && <span className="text-slate-600"> ({invoice.customerPhone})</span>}
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between font-black text-xs pt-1 border-t border-slate-300">
-                  <span>{language === 'fr' ? 'TOTAL NET :' : 'NET DUE:'}</span>
-                  <span>{formatFCFA(invoice.totalNet)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>{language === 'fr' ? 'PAYÉ :' : 'PAID:'}</span>
-                  <span>{formatFCFA(invoice.amountPaid)}</span>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <span>{language === 'fr' ? 'SOLDE DÛ :' : 'BALANCE DUE:'}</span>
-                  <span>{formatFCFA(invoice.remainingBalance)}</span>
-                </div>
+
+                {/* Items Table */}
+                <table className="w-full border-collapse text-[10.5px]">
+                  <thead>
+                    <tr className="bg-slate-100 border-y border-slate-400 text-[10px] uppercase text-slate-700">
+                      <th className="py-1.5 px-2 text-left w-7">#</th>
+                      <th className="py-1.5 px-2 text-left">{language === 'fr' ? 'Désignation' : 'Description'}</th>
+                      <th className="py-1.5 px-2 text-center">{language === 'fr' ? 'Qté' : 'Qty'}</th>
+                      <th className="py-1.5 px-2 text-right">{language === 'fr' ? 'P.U' : 'U.P'}</th>
+                      <th className="py-1.5 px-2 text-right">{language === 'fr' ? 'Total Net' : 'Net Total'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {invoice.items.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1.5 px-2 font-mono text-slate-500 text-[10px]">{idx + 1}</td>
+                        <td className="py-1.5 px-2 font-semibold">
+                          {item.productName}
+                          {item.discountAmount > 0 && (
+                            <span className="ml-1.5 text-[9.5px] font-normal text-amber-700">
+                              ({language === 'fr' ? 'Rem' : 'Disc'}: -{formatFCFA(item.discountAmount)})
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-1.5 px-2 text-center font-bold whitespace-nowrap">
+                          {item.quantity} {formatUnit(item.unit, language)}
+                        </td>
+                        <td className="py-1.5 px-2 text-right font-mono whitespace-nowrap">
+                          {formatFCFA(item.unitPrice)}
+                        </td>
+                        <td className="py-1.5 px-2 text-right font-mono font-bold whitespace-nowrap">
+                          {formatFCFA(item.totalNet)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
 
-              <div className="pt-3 text-center text-[10px] text-slate-600">
-                <p>{settings.ticketFooterNotice}</p>
-                <p className="mt-1">
-                  {language === 'fr' ? 'Merci pour votre confiance !' : 'Thank you for your business!'}
-                </p>
-                <div className="mt-2 text-[8px] text-slate-400 font-sans">
-                  PROVENDA OS • V2.2
+              {/* Footer & Totals */}
+              <div className="border-t-2 border-slate-900 pt-3 mt-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4">
+                <div className="flex-1 text-[10px] text-slate-600 space-y-1">
+                  <p>{settings.ticketFooterNotice}</p>
+                  <p>{language === 'fr' ? 'Merci pour votre confiance !' : 'Thank you for your business!'}</p>
+                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Format ½ A4)</div>
+                </div>
+
+                <div className="min-w-[260px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[10.5px]">
+                  {invoice.totalDiscount > 0 && (
+                    <>
+                      <div className="flex justify-between text-slate-600">
+                        <span>{language === 'fr' ? 'BRUT :' : 'GROSS:'}</span>
+                        <span className="font-mono">{formatFCFA(invoice.subtotalGross)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-amber-700">
+                        <span>{language === 'fr' ? 'REMISE :' : 'DISCOUNT:'}</span>
+                        <span className="font-mono">-{formatFCFA(invoice.totalDiscount)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex justify-between font-black text-xs py-1 border-y-2 border-slate-900">
+                    <span>{language === 'fr' ? 'TOTAL NET :' : 'NET DUE:'}</span>
+                    <span className="font-mono">{formatFCFA(invoice.totalNet)}</span>
+                  </div>
+                  {invoice.amountReceived !== undefined && invoice.amountReceived > 0 && (
+                    <div className="flex justify-between">
+                      <span>{language === 'fr' ? 'ESPÈCES REÇUES :' : 'CASH RECEIVED:'}</span>
+                      <span className="font-mono font-bold">{formatFCFA(invoice.amountReceived)}</span>
+                    </div>
+                  )}
+                  {invoice.changeGiven !== undefined && invoice.changeGiven > 0 && (
+                    <div className="flex justify-between font-bold text-emerald-700">
+                      <span>{language === 'fr' ? 'MONNAIE RENDUE :' : 'CHANGE GIVEN:'}</span>
+                      <span className="font-mono">{formatFCFA(invoice.changeGiven)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span>{language === 'fr' ? 'PAYÉ :' : 'PAID:'}</span>
+                    <span className="font-mono font-bold">{formatFCFA(invoice.amountPaid)}</span>
+                  </div>
+                  {invoice.remainingBalance > 0 && (
+                    <div className="flex justify-between font-bold text-rose-700">
+                      <span>{language === 'fr' ? 'SOLDE DÛ :' : 'BALANCE DUE:'}</span>
+                      <span className="font-mono">{formatFCFA(invoice.remainingBalance)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -561,13 +617,40 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         </div>
       </div>
 
-      {/* Thermal POS Receipt Modal */}
+      {/* Thermal / Half-A4 POS Receipt Modal */}
       {showReceiptThermalModal && (
         <ReceiptPrintModal
           invoice={invoice}
           onClose={() => setShowReceiptThermalModal(false)}
           isReprint={true}
         />
+      )}
+
+      {printFormat === 'ticket' && (
+        <style>{`
+          @media print {
+            @page {
+              size: 210mm 148mm;
+              margin: 5mm;
+            }
+            body * {
+              visibility: hidden !important;
+            }
+            #printable-invoice-ticket, #printable-invoice-ticket * {
+              visibility: visible !important;
+            }
+            #printable-invoice-ticket {
+              position: fixed !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: 200mm !important;
+              max-width: 200mm !important;
+              min-height: 136mm !important;
+              margin: 0 !important;
+              padding: 4mm 5mm !important;
+            }
+          }
+        `}</style>
       )}
     </div>
   );

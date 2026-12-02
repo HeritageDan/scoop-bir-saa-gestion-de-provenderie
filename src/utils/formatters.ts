@@ -5,7 +5,7 @@ export const formatFCFA = (amount: number | undefined | null): string => {
   return `${formatted} FCFA`;
 };
 
-export const formatNumber = (num: number | undefined | null, decimals = 1): string => {
+export const formatNumber = (num: number | undefined | null, decimals = 2): string => {
   if (num === undefined || num === null || isNaN(num)) return '0';
   if (Number.isInteger(num)) {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

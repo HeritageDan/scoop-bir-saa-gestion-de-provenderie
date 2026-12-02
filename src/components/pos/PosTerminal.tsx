@@ -89,6 +89,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
     isDiscountOpen?: boolean;
   }
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
 
   // Calculate base quantity consumed in cart for a specific product
   const getBaseQtyInCartForProduct = (productId: string, excludeItemId?: string) => {
@@ -123,7 +124,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
   const handleRetryPrint = async (inv: Invoice) => {
     setIsRetryingPrint(true);
     const cfg = getPrinterConfig();
-    const res = await printReceipt(inv, settings, cfg, false);
+    const res = await printReceipt(inv, settings, cfg, false, language);
     setIsRetryingPrint(false);
     if (res.success) {
       setPrintAlert({
@@ -162,26 +163,32 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
       ? settings.maxDiscountResponsable
       : settings.maxDiscountAdmin;
 
-  // Add product to cart with support for Wholesale (Sac) and Detail (kg)
+  // Add product to cart with support for Wholesale (Sac) and Detail (kg / fraction from 0.1)
   const handleAddToCart = (product: Product, mode: 'gros' | 'detail' = 'gros') => {
     setErrorMsg('');
     const lineId = `${product.id}_${mode}`;
     const existingIndex = cart.findIndex(item => item.id === lineId);
     const currentQtyInLine = existingIndex >= 0 ? cart[existingIndex].quantity : 0;
-    const nextQty = currentQtyInLine + 1;
     const factor = mode === 'detail' ? 1 : (product.conversionFactor || 1);
-    const neededBaseForThisLine = nextQty * factor;
     const baseInOtherLines = getBaseQtyInCartForProduct(product.id, lineId);
+    const remainingBase = Math.max(0, product.stockCurrentBaseUnit - baseInOtherLines);
 
-    if (baseInOtherLines + neededBaseForThisLine > product.stockCurrentBaseUnit) {
-      const remainingBase = Math.max(0, product.stockCurrentBaseUnit - baseInOtherLines);
+    let nextQty = currentQtyInLine + 1;
+    if (mode === 'detail' && existingIndex < 0 && remainingBase < 1 && remainingBase >= 0.1) {
+      nextQty = Math.floor(remainingBase * 10) / 10;
+    }
+    nextQty = Math.round(nextQty * 100) / 100;
+
+    const neededBaseForThisLine = nextQty * factor;
+
+    if (neededBaseForThisLine > remainingBase + 0.0001) {
       const remainingInUnit = mode === 'detail'
-        ? `${remainingBase} ${product.baseUnit}`
+        ? `${Math.round(remainingBase * 100) / 100} ${product.baseUnit}`
         : `${Math.floor(remainingBase / (product.conversionFactor || 1))} ${product.saleUnit}`;
       setErrorMsg(
         language === 'fr'
-          ? `Stock insuffisant pour "${product.name}". Disponible pour ce mode : ${remainingInUnit} (Stock total restant : ${remainingBase} ${product.baseUnit}).`
-          : `Insufficient stock for "${product.name}". Available: ${remainingInUnit} (Total stock left: ${remainingBase} ${product.baseUnit}).`
+          ? `Stock insuffisant pour "${product.name}". Disponible pour ce mode : ${remainingInUnit} (Stock total restant : ${Math.round(remainingBase * 100) / 100} ${product.baseUnit}).`
+          : `Insufficient stock for "${product.name}". Available: ${remainingInUnit} (Total stock left: ${Math.round(remainingBase * 100) / 100} ${product.baseUnit}).`
       );
       return;
     }
@@ -190,6 +197,12 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
       ? (product.detailPrice || Math.round(product.salePrice / (product.conversionFactor || 1)))
       : product.salePrice;
     const unit = mode === 'detail' ? product.baseUnit : product.saleUnit;
+
+    setQtyDrafts(prev => {
+      const copy = { ...prev };
+      delete copy[lineId];
+      return copy;
+    });
 
     if (existingIndex >= 0) {
       setCart(prev =>
@@ -201,7 +214,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
         {
           id: lineId,
           product,
-          quantity: 1,
+          quantity: nextQty,
           unitPrice,
           saleMode: mode,
           unit,
@@ -213,7 +226,8 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
 
   const handleUpdateQty = (lineId: string, newQty: number) => {
     setErrorMsg('');
-    if (newQty <= 0) {
+    const cleanQty = Math.round(newQty * 100) / 100;
+    if (cleanQty <= 0) {
       handleRemoveItem(lineId);
       return;
     }
@@ -221,13 +235,13 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
     const item = cart.find(i => i.id === lineId);
     if (!item) return;
 
-    const baseNeededForThisLine = newQty * item.conversionFactor;
+    const baseNeededForThisLine = cleanQty * item.conversionFactor;
     const baseInOtherLines = getBaseQtyInCartForProduct(item.product.id, lineId);
 
-    if (baseInOtherLines + baseNeededForThisLine > item.product.stockCurrentBaseUnit) {
+    if (baseInOtherLines + baseNeededForThisLine > item.product.stockCurrentBaseUnit + 0.0001) {
       const maxAvailableBase = Math.max(0, item.product.stockCurrentBaseUnit - baseInOtherLines);
       const maxUnits = item.saleMode === 'detail'
-        ? maxAvailableBase
+        ? Math.floor(maxAvailableBase * 100) / 100
         : Math.floor(maxAvailableBase / (item.product.conversionFactor || 1));
       setErrorMsg(
         language === 'fr'
@@ -240,7 +254,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
     setCart(prev =>
       prev.map(i => {
         if (i.id !== lineId) return i;
-        const lineGross = Math.round(newQty * i.unitPrice);
+        const lineGross = Math.round(cleanQty * i.unitPrice);
         let lineDiscount = 0;
         if (i.discountValue && i.discountValue > 0) {
           if (i.discountType === 'pourcentage') {
@@ -248,15 +262,20 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
           } else {
             // Unit deduction (e.g. 200 FCFA per unit) multiplied by new quantity
             const unitDiscount = Math.min(i.discountValue, i.unitPrice);
-            lineDiscount = Math.round(unitDiscount * newQty);
+            lineDiscount = Math.round(unitDiscount * cleanQty);
           }
         }
-        return { ...i, quantity: newQty, discountAmount: lineDiscount };
+        return { ...i, quantity: cleanQty, discountAmount: lineDiscount };
       })
     );
   };
 
   const handleRemoveItem = (lineId: string) => {
+    setQtyDrafts(prev => {
+      const copy = { ...prev };
+      delete copy[lineId];
+      return copy;
+    });
     setCart(prev => prev.filter(i => i.id !== lineId));
   };
 
@@ -339,11 +358,12 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
 
   const handleClearCart = () => {
     setCart([]);
+    setQtyDrafts({});
     setErrorMsg('');
   };
 
   // Calculations
-  const grossSubtotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const grossSubtotal = cart.reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0);
   const totalDiscount = cart.reduce((sum, item) => sum + (item.discountAmount || 0), 0);
   const netTotal = Math.max(0, grossSubtotal - totalDiscount);
 
@@ -959,7 +979,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
               const baseInOtherLines = getBaseQtyInCartForProduct(item.product.id, item.id);
               const remainingBaseForThisItem = Math.max(0, item.product.stockCurrentBaseUnit - baseInOtherLines);
               const maxUnitsAvailable = item.saleMode === 'detail'
-                ? remainingBaseForThisItem
+                ? Math.round(remainingBaseForThisItem * 100) / 100
                 : Math.floor(remainingBaseForThisItem / (item.conversionFactor || 1));
 
               return (
@@ -1000,24 +1020,56 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                       <button
                         type="button"
                         onClick={() => {
-                          const step = item.saleMode === 'detail' ? 0.25 : 1;
+                          const step = item.saleMode === 'detail' ? 0.1 : 1;
                           const nextVal = Math.round((item.quantity - step) * 100) / 100;
+                          setQtyDrafts(prev => {
+                            const copy = { ...prev };
+                            delete copy[item.id];
+                            return copy;
+                          });
                           if (nextVal > 0) handleUpdateQty(item.id, nextVal);
                           else handleRemoveItem(item.id);
                         }}
                         className={`p-1 rounded cursor-pointer transition ${
                           theme === 'dark' ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                         }`}
-                        title={item.saleMode === 'detail' ? '-0.25' : '-1'}
+                        title={item.saleMode === 'detail' ? '-0.1' : '-1'}
                       >
                         <Minus className="w-3 h-3" />
                       </button>
                       <input
                         type="number"
-                        min={item.saleMode === 'detail' ? '0.05' : '1'}
-                        step={item.saleMode === 'detail' ? '0.05' : '1'}
-                        value={item.quantity}
-                        onChange={e => handleUpdateQty(item.id, parseFloat(e.target.value) || 0)}
+                        min={item.saleMode === 'detail' ? '0.1' : '1'}
+                        step={item.saleMode === 'detail' ? '0.1' : '1'}
+                        value={qtyDrafts[item.id] !== undefined ? qtyDrafts[item.id] : item.quantity}
+                        onChange={e => {
+                          const raw = e.target.value;
+                          setQtyDrafts(prev => ({ ...prev, [item.id]: raw }));
+                          const parsed = parseFloat(raw.replace(',', '.'));
+                          if (!isNaN(parsed) && parsed > 0) {
+                            handleUpdateQty(item.id, parsed);
+                          }
+                        }}
+                        onBlur={() => {
+                          const raw = qtyDrafts[item.id];
+                          if (raw !== undefined) {
+                            const parsed = parseFloat(raw.replace(',', '.'));
+                            if (isNaN(parsed) || parsed <= 0) {
+                              setQtyDrafts(prev => {
+                                const copy = { ...prev };
+                                delete copy[item.id];
+                                return copy;
+                              });
+                            } else {
+                              handleUpdateQty(item.id, parsed);
+                              setQtyDrafts(prev => {
+                                const copy = { ...prev };
+                                delete copy[item.id];
+                                return copy;
+                              });
+                            }
+                          }
+                        }}
                         className={`w-14 text-center font-bold text-xs focus:outline-none ${
                           theme === 'dark' ? 'text-white' : 'text-slate-900'
                         }`}
@@ -1025,14 +1077,19 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                       <button
                         type="button"
                         onClick={() => {
-                          const step = item.saleMode === 'detail' ? 0.25 : 1;
+                          const step = item.saleMode === 'detail' ? 0.1 : 1;
                           const nextVal = Math.round((item.quantity + step) * 100) / 100;
+                          setQtyDrafts(prev => {
+                            const copy = { ...prev };
+                            delete copy[item.id];
+                            return copy;
+                          });
                           handleUpdateQty(item.id, nextVal);
                         }}
                         className={`p-1 rounded cursor-pointer transition ${
                           theme === 'dark' ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                         }`}
-                        title={item.saleMode === 'detail' ? '+0.25' : '+1'}
+                        title={item.saleMode === 'detail' ? '+0.1' : '+1'}
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -1067,25 +1124,32 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                     </div>
                   </div>
 
-                  {/* Fractional selling intervals presets for detail sales */}
+                  {/* Decimal quantity presets (0.1 to 0.9 + 1) for detail sales */}
                   {item.saleMode === 'detail' && (
-                    <div className="mt-2 pt-1.5 border-t border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-between gap-1 flex-wrap">
-                      <span className="text-[10px] text-slate-400 font-semibold shrink-0">
-                        {language === 'fr' ? 'Fractions :' : 'Intervals:'}
-                      </span>
+                    <div className="mt-2 pt-1.5 border-t border-dashed border-slate-200 dark:border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400">
+                        <span className="font-semibold">
+                          {language === 'fr' ? 'Quantités détail (× P.U) :' : 'Detail quantities (× U.P):'}
+                        </span>
+                        <span className="font-mono text-amber-500 font-semibold">
+                          {item.quantity} × {formatFCFA(item.unitPrice)} = {formatFCFA(lineGross)}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-1 flex-wrap">
-                        {[
-                          { label: '¼', qty: 0.25, title: 'Un quart (0.25)' },
-                          { label: '½', qty: 0.5, title: 'La moitié (0.50)' },
-                          { label: '¾', qty: 0.75, title: 'Trois quarts (0.75)' },
-                          { label: '1', qty: 1.0, title: 'Une unité complète (1.00)' },
-                        ].map(preset => {
-                          const isSelected = Math.abs(item.quantity - preset.qty) < 0.001;
+                        {[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(qty => {
+                          const isSelected = Math.abs(item.quantity - qty) < 0.001;
                           return (
                             <button
-                              key={preset.label}
+                              key={qty}
                               type="button"
-                              onClick={() => handleUpdateQty(item.id, preset.qty)}
+                              onClick={() => {
+                                setQtyDrafts(prev => {
+                                  const copy = { ...prev };
+                                  delete copy[item.id];
+                                  return copy;
+                                });
+                                handleUpdateQty(item.id, qty);
+                              }}
                               className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono transition cursor-pointer ${
                                 isSelected
                                   ? 'bg-amber-500 text-slate-950 shadow-xs'
@@ -1093,35 +1157,30 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                                   ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700'
                                   : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
                               }`}
-                              title={`${preset.title} = ${formatFCFA(Math.round(preset.qty * item.unitPrice))}`}
+                              title={`${qty} ${item.unit} × ${formatFCFA(item.unitPrice)} = ${formatFCFA(Math.round(qty * item.unitPrice))}`}
                             >
-                              {preset.label}
+                              {qty}
                             </button>
                           );
                         })}
                         <button
                           type="button"
-                          onClick={() => handleUpdateQty(item.id, Math.round((item.quantity + 0.25) * 100) / 100)}
+                          onClick={() => {
+                            setQtyDrafts(prev => {
+                              const copy = { ...prev };
+                              delete copy[item.id];
+                              return copy;
+                            });
+                            handleUpdateQty(item.id, Math.round((item.quantity + 0.1) * 100) / 100);
+                          }}
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono transition cursor-pointer ${
                             theme === 'dark'
                               ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700'
                               : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
                           }`}
-                          title={`+0.25 ${item.unit}`}
+                          title={`+0.1 ${item.unit}`}
                         >
-                          +¼
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateQty(item.id, Math.round((item.quantity + 0.5) * 100) / 100)}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono transition cursor-pointer ${
-                            theme === 'dark'
-                              ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700'
-                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          }`}
-                          title={`+0.50 ${item.unit}`}
-                        >
-                          +½
+                          +0.1
                         </button>
                       </div>
                     </div>
@@ -1137,8 +1196,8 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                             {language === 'fr' ? 'Remise :' : 'Discount:'}{' '}
                             {item.discountType === 'pourcentage' ? (
                               `-${item.discountValue}% (Total: -${formatFCFA(itemDiscount)})`
-                            ) : item.quantity > 1 ? (
-                              `-${formatFCFA(item.discountValue || 0)} / ${item.unit} (Total: -${formatFCFA(itemDiscount)})`
+                            ) : item.quantity !== 1 ? (
+                              `-${formatFCFA(item.discountValue || 0)} / ${item.unit} × ${item.quantity} (Total: -${formatFCFA(itemDiscount)})`
                             ) : (
                               `-${formatFCFA(itemDiscount)}`
                             )}
@@ -1238,9 +1297,9 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({ onSaleCompleted }) => 
                           <span>
                             {item.discountType === 'montant' ? (
                               language === 'fr' ? (
-                                <>Déduction : <strong>-{formatFCFA(item.discountValue)}</strong> / {item.unit} {item.quantity > 1 ? `× ${item.quantity} = -${formatFCFA(itemDiscount)}` : ''}</>
+                                <>Déduction : <strong>-{formatFCFA(item.discountValue)}</strong> / {item.unit} {item.quantity !== 1 ? `× ${item.quantity} = -${formatFCFA(itemDiscount)}` : ''}</>
                               ) : (
-                                <>Deduction: <strong>-{formatFCFA(item.discountValue)}</strong> / {item.unit} {item.quantity > 1 ? `× ${item.quantity} = -${formatFCFA(itemDiscount)}` : ''}</>
+                                <>Deduction: <strong>-{formatFCFA(item.discountValue)}</strong> / {item.unit} {item.quantity !== 1 ? `× ${item.quantity} = -${formatFCFA(itemDiscount)}` : ''}</>
                               )
                             ) : (
                               language === 'fr' ? (

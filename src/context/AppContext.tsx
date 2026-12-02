@@ -2011,8 +2011,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const factor = item.conversionFactor !== undefined
         ? item.conversionFactor
         : (item.saleMode === 'detail' ? 1 : (product.conversionFactor || 1));
-      const requestedBaseQty = item.quantity * factor;
-      totalRequestedBaseByProduct[item.productId] = (totalRequestedBaseByProduct[item.productId] || 0) + requestedBaseQty;
+      const requestedBaseQty = Math.round(item.quantity * factor * 1000) / 1000;
+      totalRequestedBaseByProduct[item.productId] = Math.round(((totalRequestedBaseByProduct[item.productId] || 0) + requestedBaseQty) * 1000) / 1000;
     }
 
     for (const [prodId, totalRequested] of Object.entries(totalRequestedBaseByProduct)) {
@@ -2035,11 +2035,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       allowedLimit = 100;
     }
 
-    const subtotalGross = itemsToSell.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const subtotalGross = itemsToSell.reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0);
 
     // Sum up item-specific discounts
     const totalItemDiscounts = itemsToSell.reduce((sum, item) => {
-      const itemGross = item.quantity * item.unitPrice;
+      const itemGross = Math.round(item.quantity * item.unitPrice);
       const itemDisc = Math.min(itemGross, Math.max(0, item.discountAmount || 0));
       return sum + itemDisc;
     }, 0);
@@ -2050,7 +2050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (totalItemDiscounts > 0) {
       // Validate each item discount against user role ceiling
       for (const item of itemsToSell) {
-        const itemGross = item.quantity * item.unitPrice;
+        const itemGross = Math.round(item.quantity * item.unitPrice);
         const itemDisc = Math.min(itemGross, Math.max(0, item.discountAmount || 0));
         const itemDiscPercent = itemGross > 0 ? (itemDisc / itemGross) * 100 : 0;
         if (itemDiscPercent > allowedLimit + 0.01) {
@@ -2164,10 +2164,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : (item.saleMode === 'detail' ? 1 : (product.conversionFactor || 1));
       const itemUnit = item.unit || (item.saleMode === 'detail' ? product.baseUnit : product.saleUnit);
       const saleMode = item.saleMode || (itemUnit === product.baseUnit && factor === 1 ? 'detail' : 'gros');
-      const qtyBase = item.quantity * factor;
+      const qtyBase = Math.round(item.quantity * factor * 1000) / 1000;
 
       // Calculate item discount (per-item priority or distributed global)
-      const itemGross = item.quantity * item.unitPrice;
+      const itemGross = Math.round(item.quantity * item.unitPrice);
       let itemDiscountAmount = 0;
       if (totalItemDiscounts > 0) {
         itemDiscountAmount = Math.min(itemGross, Math.max(0, item.discountAmount || 0));
@@ -2204,7 +2204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Update product stock (decrementing current working stock in updatedProducts)
       const stockBefore = product.stockCurrentBaseUnit;
-      const stockAfter = stockBefore - qtyBase;
+      const stockAfter = Math.round((stockBefore - qtyBase) * 1000) / 1000;
 
       updatedProducts[prodIdx] = {
         ...product,

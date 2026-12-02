@@ -9,12 +9,12 @@
  */
 
 import { Invoice, ReceiptPrinterConfig, ReceiptPaperWidth, CompanySettings } from '../types';
-import { formatFCFA, formatDate, formatDateTime } from '../utils/formatters';
+import { formatFCFA, formatDate, formatDateTime, formatUnit } from '../utils/formatters';
 import { DEFAULT_APP_LOGO } from '../config/defaultLogo';
 
 export const DEFAULT_PRINTER_CONFIG: ReceiptPrinterConfig = {
   autoPrintOnSale: true,
-  paperWidth: '80mm',
+  paperWidth: 'half-a4',
   printerName: 'Imprimante Windows par défaut',
   numberOfCopies: 1,
   headerMessage: 'SCOOPS BIR SAA — Provenderie & Élevage',
@@ -22,19 +22,31 @@ export const DEFAULT_PRINTER_CONFIG: ReceiptPrinterConfig = {
   showBarcode: true,
   showLogo: true,
   soundBeepOnPrint: true,
+  migratedToHalfA4: true,
 };
 
 const STORAGE_KEY = 'coops_receipt_printer_config';
 
 /**
- * Loads current thermal receipt printer configuration from local storage
+ * Loads current receipt printer configuration from local storage
  */
 export const getPrinterConfig = (): ReceiptPrinterConfig => {
   if (typeof window === 'undefined') return DEFAULT_PRINTER_CONFIG;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      return { ...DEFAULT_PRINTER_CONFIG, ...JSON.parse(saved) };
+      const parsed = JSON.parse(saved);
+      if (!parsed.migratedToHalfA4) {
+        const upgraded: ReceiptPrinterConfig = {
+          ...DEFAULT_PRINTER_CONFIG,
+          ...parsed,
+          paperWidth: 'half-a4',
+          migratedToHalfA4: true,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
+        return upgraded;
+      }
+      return { ...DEFAULT_PRINTER_CONFIG, ...parsed };
     }
   } catch (e) {
     console.warn('Error reading printer config:', e);
@@ -87,24 +99,27 @@ export const getAvailablePrinters = async (): Promise<string[]> => {
 };
 
 /**
- * Generates pure thermal HTML optimized for 58mm or 80mm continuous roll
+ * Generates HTML optimized for Half-A4 Envelope (210mm x 148mm) or 58mm / 80mm thermal roll
  */
 export const buildThermalReceiptHtml = (
   invoice: Invoice,
   settings: CompanySettings,
   config: ReceiptPrinterConfig,
-  isReprint = false
+  isReprint = false,
+  language: 'fr' | 'en' = 'fr'
 ): string => {
+  const isEn = language === 'en';
+  const isHalfA4 = !config.paperWidth || config.paperWidth === 'half-a4';
   const is58mm = config.paperWidth === '58mm';
-  const widthMm = is58mm ? '58mm' : '80mm';
-  const contentWidthMm = is58mm ? '48mm' : '72mm';
+  const widthMm = isHalfA4 ? '210mm' : is58mm ? '58mm' : '80mm';
+  const contentWidthMm = isHalfA4 ? '200mm' : is58mm ? '48mm' : '72mm';
   const fontSize = is58mm ? '10px' : '11px';
   const titleSize = is58mm ? '13px' : '15px';
   const subTotalGross = invoice.subtotalGross || invoice.totalNet;
   const discountTotal = invoice.totalDiscount || 0;
   const netDue = invoice.totalNet;
-  const amountPaid = invoice.amountPaid || netDue;
-  const amountReceived = invoice.amountReceived || (invoice.changeGiven ? netDue + invoice.changeGiven : amountPaid);
+  const amountPaid = invoice.amountPaid ?? netDue;
+  const amountReceived = invoice.amountReceived ?? (invoice.changeGiven ? netDue + invoice.changeGiven : amountPaid);
   const changeDue = invoice.changeGiven !== undefined ? invoice.changeGiven : Math.max(0, amountReceived - netDue);
   const remainingDue = invoice.remainingBalance || 0;
   const isCredit = invoice.isCredit || remainingDue > 0;
@@ -127,13 +142,227 @@ export const buildThermalReceiptHtml = (
 
   const fullAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', ');
 
-  // Separator lines
-  const sepChar = '-';
-  const sepLine = is58mm ? sepChar.repeat(32) : sepChar.repeat(42);
-  const doubleSepLine = is58mm ? '='.repeat(32) : '='.repeat(42);
-
-  // Logo rendering
+  // Barcode / QR generation code (Base64 SVG barcode fallback)
+  const barcodeNumber = invoice.number.replace(/[^A-Za-z0-9]/g, '');
   const effectiveReceiptLogo = settings.logoUrl || DEFAULT_APP_LOGO;
+
+  // Half-A4 Envelope Format (210mm x 148mm)
+  if (isHalfA4) {
+    const halfA4ItemsHtml = invoice.items
+      .map((item, idx) => {
+        const lineTotal = item.totalNet ?? Math.round(item.quantity * item.unitPrice);
+        const unitLabel = formatUnit(item.unit, language);
+        return `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 3.5px 6px; color: #64748b; font-family: monospace; font-size: 9.5px;">${idx + 1}</td>
+            <td style="padding: 3.5px 6px; font-weight: 600; color: #0f172a;">
+              ${item.productName}
+              ${item.discountAmount > 0 ? `<span style="font-size: 9px; color: #b45309; margin-left: 4px;">(${isEn ? 'Disc' : 'Rem'}: -${formatFCFA(item.discountAmount)})</span>` : ''}
+            </td>
+            <td style="padding: 3.5px 6px; text-align: center; font-weight: 700; white-space: nowrap;">${item.quantity} ${unitLabel}</td>
+            <td style="padding: 3.5px 6px; text-align: right; font-family: monospace; white-space: nowrap;">${formatFCFA(item.unitPrice)}</td>
+            <td style="padding: 3.5px 6px; text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; white-space: nowrap;">${formatFCFA(lineTotal)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const paymentMethodLabel = isCredit
+      ? (amountPaid > 0 ? (isEn ? 'CREDIT (PARTIAL PAYMENT)' : 'CRÉDIT (AVEC ACOMPTE)') : (isEn ? 'CREDIT SALE' : 'À CRÉDIT'))
+      : mainPaymentMethod.toUpperCase();
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>${isEn ? 'Receipt' : 'Ticket'} ${invoice.number}</title>
+        <style>
+          @page {
+            size: 210mm 148mm;
+            margin: 5mm;
+          }
+          @media print {
+            html, body {
+              width: 210mm;
+              height: 148mm;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #fff !important;
+              color: #0f172a !important;
+            }
+            .half-a4-sheet {
+              width: 200mm !important;
+              min-height: 136mm !important;
+              margin: 0 auto !important;
+              padding: 4mm 5mm !important;
+              box-shadow: none !important;
+              border: 1px solid #cbd5e1 !important;
+            }
+          }
+          * { box-sizing: border-box; }
+          body {
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+            font-size: 10.5px;
+            line-height: 1.3;
+            color: #0f172a;
+            background: #fff;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .half-a4-sheet {
+            width: 200mm;
+            min-height: 136mm;
+            margin: 0 auto;
+            padding: 4mm 5mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #fff;
+          }
+          table { width: 100%; border-collapse: collapse; }
+        </style>
+      </head>
+      <body>
+        <div class="half-a4-sheet">
+          <div>
+            <!-- Top Header Row (Envelope Landscape) -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 3mm; margin-bottom: 3mm; gap: 6mm;">
+              <div style="display: flex; align-items: flex-start; gap: 3mm; flex: 1;">
+                ${config.showLogo && effectiveReceiptLogo ? `
+                  <img src="${effectiveReceiptLogo}" alt="${settings.name || 'SCOOPS BIR SAA'}" style="height: 14mm; width: 14mm; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px; background: #fff;" />
+                ` : ''}
+                <div>
+                  <div style="font-size: 14px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #065f46;">${settings.name || 'SCOOPS BIR SAA'}</div>
+                  ${settings.legalStatus ? `<div style="font-size: 9px; color: #475569; font-weight: 600;">${settings.legalStatus}</div>` : ''}
+                  ${fullAddress ? `<div style="font-size: 9.5px; color: #334155;">${fullAddress}</div>` : ''}
+                  <div style="font-size: 9px; color: #334155;">
+                    ${settings.phone1 ? `${isEn ? 'Tel' : 'Tél'}: ${settings.phone1}${settings.phone2 ? ' / ' + settings.phone2 : ''}` : ''}
+                    ${(settings.taxId || settings.tradeRegisterNumber) ? ` · ${settings.taxId ? `NIF: ${settings.taxId}` : ''}${settings.taxId && settings.tradeRegisterNumber ? ' | ' : ''}${settings.tradeRegisterNumber ? `RCCM: ${settings.tradeRegisterNumber}` : ''}` : ''}
+                  </div>
+                  ${displaySpName ? `<div style="font-size: 9px; font-weight: 700; color: #065f46; margin-top: 1px;">${isEn ? 'Sales Point:' : 'Point de vente :'} ${displaySpName}</div>` : ''}
+                </div>
+              </div>
+
+              <!-- Right Document Metadata & Customer Box -->
+              <div style="min-width: 72mm; text-align: right;">
+                <div style="display: inline-block; background: #0f172a; color: #fff; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 3px; letter-spacing: 0.5px;">
+                  ${isEn ? 'CASH RECEIPT' : 'REÇU / TICKET DE CAISSE'}
+                </div>
+                ${isReprint ? `<div style="font-size: 9px; font-weight: 800; color: #b45309; margin-top: 2px;">*** ${isEn ? 'DUPLICATE / REPRINT' : 'DUPLICATA / RÉIMPRESSION'} ***</div>` : ''}
+                <div style="font-size: 12px; font-weight: 900; font-family: monospace; margin-top: 2px;">N° ${invoice.number}</div>
+                <div style="font-size: 9.5px; color: #334155;">
+                  ${isEn ? 'Date:' : 'Date :'} <b>${formatDate(invoice.date)}</b> ${invoice.time || '10:00'} · ${isEn ? 'Cashier:' : 'Caissier :'} <b>${invoice.userName}</b>
+                </div>
+                <div style="margin-top: 2px; padding: 2px 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 3px; text-align: left; font-size: 9.5px;">
+                  <span style="color: #64748b; font-weight: 700;">${isEn ? 'CUSTOMER:' : 'CLIENT :'}</span>
+                  <b style="color: #0f172a;"> ${invoice.customerName || (isEn ? 'Walk-in Cash Customer' : 'Client Comptant')}</b>
+                  ${invoice.customerPhone ? `<span style="color: #475569;"> (${invoice.customerPhone})</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Items Table -->
+            <table>
+              <thead>
+                <tr style="background: #f1f5f9; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; font-size: 9.5px; text-transform: uppercase; color: #334155;">
+                  <th style="padding: 3.5px 6px; text-align: left; width: 24px;">#</th>
+                  <th style="padding: 3.5px 6px; text-align: left;">${isEn ? 'Description' : 'Désignation'}</th>
+                  <th style="padding: 3.5px 6px; text-align: center;">${isEn ? 'Qty' : 'Qté'}</th>
+                  <th style="padding: 3.5px 6px; text-align: right;">${isEn ? 'Unit Price' : 'P.U'}</th>
+                  <th style="padding: 3.5px 6px; text-align: right;">${isEn ? 'Total' : 'Total Net'}</th>
+                </tr>
+              </thead>
+              <tbody style="font-size: 10px;">
+                ${halfA4ItemsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bottom Row: Payment Info + Notice (Left) & Totals Box (Right) -->
+          <div style="border-top: 1.5px solid #0f172a; padding-top: 3mm; margin-top: 3mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm;">
+            <div style="flex: 1; font-size: 9.5px; color: #334155;">
+              <div style="margin-bottom: 2px;">
+                <span style="font-weight: 700;">${isEn ? 'Payment Method:' : 'Mode de règlement :'}</span>
+                <span style="font-weight: 800; color: #0f172a;"> ${paymentMethodLabel}</span>
+                ${invoice.payments?.[0]?.reference ? `<span style="font-family: monospace; color: #475569;"> · Réf: ${invoice.payments[0].reference}</span>` : ''}
+              </div>
+              ${isCredit && invoice.creditDueDate ? `
+                <div style="color: #b45309; font-weight: 700; margin-bottom: 2px;">
+                  ${isEn ? 'Credit Due Date:' : 'Échéance prévue :'} ${formatDate(invoice.creditDueDate)}
+                </div>
+              ` : ''}
+              <div style="font-size: 8.5px; color: #475569; margin-top: 3px; line-height: 1.3;">
+                ${config.footerMessage || settings.ticketFooterNotice || (isEn ? 'Thank you for your trust!' : 'Merci de votre fidélité !')}
+              </div>
+              ${config.showBarcode ? `
+                <div style="margin-top: 3px; display: flex; align-items: center; gap: 6px;">
+                  <span style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 13px; letter-spacing: 1.5px;">*${barcodeNumber}*</span>
+                  <span style="font-size: 8px; color: #64748b; font-family: monospace;">${invoice.number}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Totals Box -->
+            <div style="min-width: 72mm; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2.5mm 3.5mm; background: #f8fafc; font-size: 10px;">
+              ${discountTotal > 0 ? `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1.5px; color: #475569;">
+                  <span>${isEn ? 'Gross Subtotal:' : 'Sous-total brut :'}</span>
+                  <span style="font-family: monospace;">${formatFCFA(subTotalGross)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1.5px; color: #b45309; font-weight: 600;">
+                  <span>${isEn ? 'Discount:' : 'Remise déduite :'}</span>
+                  <span style="font-family: monospace;">-${formatFCFA(discountTotal)}</span>
+                </div>
+              ` : ''}
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; padding: 2px 0; margin: 1px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; color: #0f172a;">
+                <span>${isEn ? 'NET TO PAY:' : 'NET À PAYER :'}</span>
+                <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
+              </div>
+              ${isCredit ? `
+                <div style="display: flex; justify-content: space-between; margin-top: 2px; font-weight: 700;">
+                  <span>${isEn ? 'Downpayment paid:' : 'Acompte versé :'}</span>
+                  <span style="font-family: monospace;">${formatFCFA(amountPaid)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 800; color: #be123c;">
+                  <span>${isEn ? 'Balance Due (Debt):' : 'Reste à payer (Dette) :'}</span>
+                  <span style="font-family: monospace;">${formatFCFA(remainingDue)}</span>
+                </div>
+              ` : mainPaymentMethod === 'espèces' ? `
+                <div style="display: flex; justify-content: space-between; margin-top: 2px;">
+                  <span>${isEn ? 'Cash Received:' : 'Espèces reçues :'}</span>
+                  <span style="font-family: monospace; font-weight: 700;">${formatFCFA(amountReceived)}</span>
+                </div>
+                ${changeDue > 0 ? `
+                  <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 800; color: #065f46;">
+                    <span>${isEn ? 'Change Given:' : 'Monnaie rendue :'}</span>
+                    <span style="font-family: monospace;">${formatFCFA(changeDue)}</span>
+                  </div>
+                ` : `
+                  <div style="display: flex; justify-content: space-between; margin-top: 1px; font-size: 9px; color: #475569;">
+                    <span>${isEn ? 'Exact amount' : 'Compte exact'}</span>
+                    <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
+                  </div>
+                `}
+              ` : `
+                <div style="display: flex; justify-content: space-between; margin-top: 2px; font-weight: 700;">
+                  <span>${isEn ? 'Amount Paid:' : 'Montant réglé :'}</span>
+                  <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+  }
+
+  // Logo rendering (Thermal 58mm / 80mm)
   const logoHtml =
     config.showLogo && effectiveReceiptLogo
       ? `<div style="text-align: center; margin-bottom: 4px;">
@@ -144,7 +373,7 @@ export const buildThermalReceiptHtml = (
   // Items table
   const itemsHtml = invoice.items
     .map(item => {
-      const lineTotal = item.totalNet || item.quantity * item.unitPrice;
+      const lineTotal = item.totalNet ?? Math.round(item.quantity * item.unitPrice);
       const unitPriceFormatted = formatFCFA(item.unitPrice).replace(' FCFA', '');
       const totalFormatted = formatFCFA(lineTotal).replace(' FCFA', '');
 
@@ -153,7 +382,7 @@ export const buildThermalReceiptHtml = (
           <div style="margin-bottom: 3px;">
             <div style="font-weight: bold; word-break: break-word;">${item.productName}</div>
             <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
-              <span>${item.quantity} ${item.unit} x ${unitPriceFormatted}</span>
+              <span>${item.quantity} ${formatUnit(item.unit, language)} x ${unitPriceFormatted}</span>
               <span style="font-weight: bold;">${totalFormatted}</span>
             </div>
             ${item.discountAmount > 0 ? `<div style="font-size: 8.5px; color: #333;">Remise: -${formatFCFA(item.discountAmount)}</div>` : ''}
@@ -166,7 +395,7 @@ export const buildThermalReceiptHtml = (
               ${item.productName}
               ${item.discountAmount > 0 ? `<br><small style="font-size: 9px;">(Rem: -${formatFCFA(item.discountAmount)})</small>` : ''}
             </td>
-            <td style="text-align: center; padding: 2px 2px; white-space: nowrap;">${item.quantity} ${item.unit || ''}</td>
+            <td style="text-align: center; padding: 2px 2px; white-space: nowrap;">${item.quantity} ${formatUnit(item.unit, language) || ''}</td>
             <td style="text-align: right; padding: 2px 2px;">${unitPriceFormatted}</td>
             <td style="text-align: right; font-weight: bold; padding: 2px 0;">${totalFormatted}</td>
           </tr>
@@ -176,7 +405,6 @@ export const buildThermalReceiptHtml = (
     .join('');
 
   // Barcode / QR generation code (Base64 SVG barcode fallback)
-  const barcodeNumber = invoice.number.replace(/[^A-Za-z0-9]/g, '');
   const barcodeHtml = config.showBarcode
     ? `
       <div style="text-align: center; margin-top: 6px; padding-top: 4px; border-top: 1px dashed #666;">
@@ -429,13 +657,14 @@ export const buildThermalReceiptHtml = (
 };
 
 /**
- * Executes direct thermal receipt printing through an isolated DOM iframe
+ * Executes receipt printing through an isolated DOM iframe (or native Tauri bridge)
  */
 export const printReceipt = async (
   invoice: Invoice,
   settings: CompanySettings,
   config?: ReceiptPrinterConfig,
-  isReprint = false
+  isReprint = false,
+  language: 'fr' | 'en' = 'fr'
 ): Promise<{ success: boolean; error?: string }> => {
   const activeConfig = config || getPrinterConfig();
 
@@ -465,7 +694,7 @@ export const printReceipt = async (
       try {
         const { invoke } = (window as any).__TAURI__.core || (window as any).__TAURI__;
         if (invoke) {
-          const rawHtml = buildThermalReceiptHtml(invoice, settings, activeConfig, isReprint);
+          const rawHtml = buildThermalReceiptHtml(invoice, settings, activeConfig, isReprint, language);
           const result = await invoke('print_thermal_receipt', {
             html: rawHtml,
             printerName: activeConfig.printerName,
@@ -482,15 +711,20 @@ export const printReceipt = async (
 
     // Universal Isolated Print Spooler (Desktop & Web Offline-First)
     return new Promise((resolve) => {
-      const htmlContent = buildThermalReceiptHtml(invoice, settings, activeConfig, isReprint);
+      const htmlContent = buildThermalReceiptHtml(invoice, settings, activeConfig, isReprint, language);
 
       // Create an invisible iframe for printing to avoid interfering with current UI
       const iframe = document.createElement('iframe');
       iframe.style.position = 'fixed';
       iframe.style.top = '-9999px';
       iframe.style.left = '-9999px';
-      iframe.style.width = activeConfig.paperWidth === '58mm' ? '58mm' : '80mm';
-      iframe.style.height = '100px';
+      iframe.style.width =
+        activeConfig.paperWidth === '58mm'
+          ? '58mm'
+          : activeConfig.paperWidth === '80mm'
+          ? '80mm'
+          : '210mm';
+      iframe.style.height = activeConfig.paperWidth === 'half-a4' || !activeConfig.paperWidth ? '148mm' : '100px';
       iframe.style.border = 'none';
       document.body.appendChild(iframe);
 

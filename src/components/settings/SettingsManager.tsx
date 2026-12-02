@@ -2882,12 +2882,12 @@ export const SettingsManager: React.FC = () => {
             <div>
               <h2 className={`text-base font-bold flex items-center gap-2 ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>
                 <Printer className="w-5 h-5 text-emerald-500" />
-                <span>{language === 'fr' ? 'Configuration de l\'Imprimante Thermique POS' : 'POS Thermal Receipt Printer Configuration'}</span>
+                <span>{language === 'fr' ? 'Configuration des Tickets & Imprimante POS' : 'POS Receipt & Printer Configuration'}</span>
               </h2>
               <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
                 {language === 'fr'
-                  ? 'Gestion des tickets de caisse : rouleaux 58 mm / 80 mm, impression automatique hors-ligne, copies et messages personnalisés.'
-                  : 'Receipt settings: 58 mm / 80 mm rolls, offline auto-printing, copies, and custom footer notices.'}
+                  ? 'Gestion des tickets de caisse : Demi-A4 Enveloppe (210×148 mm) ou rouleaux thermiques 58/80 mm, impression automatique et mentions personnalisées.'
+                  : 'Receipt settings: Half-A4 Envelope (210×148 mm) or 58/80 mm thermal rolls, auto-printing, copies, and custom footer notices.'}
               </p>
             </div>
 
@@ -2943,29 +2943,29 @@ export const SettingsManager: React.FC = () => {
               theme === 'dark' ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-200'
             }`}>
               <label className={`block font-bold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>
-                {language === 'fr' ? 'Largeur du Rouleau Thermique' : 'Thermal Roll Width'}
+                {language === 'fr' ? 'Format du Ticket / Reçu' : 'Receipt Paper Format'}
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '58mm' })}
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: 'half-a4', migratedToHalfA4: true })}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition ${
-                    printerConfig.paperWidth === '58mm'
+                    (!printerConfig.paperWidth || printerConfig.paperWidth === 'half-a4')
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'
                       : theme === 'dark'
                       ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600'
                       : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
                   }`}
                 >
-                  <div className="font-bold text-sm">58 mm</div>
+                  <div className="font-bold text-sm">{language === 'fr' ? 'Demi-A4 (½ A4)' : 'Half-A4'}</div>
                   <div className="text-[11px] opacity-80 mt-0.5">
-                    {language === 'fr' ? 'Format compact (32 col.)' : 'Compact format (32 cols)'}
+                    {language === 'fr' ? 'Format Enveloppe (210×148 mm)' : 'Envelope size (210×148 mm)'}
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '80mm' })}
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '80mm', migratedToHalfA4: true })}
                   className={`p-3 rounded-xl border text-left cursor-pointer transition ${
                     printerConfig.paperWidth === '80mm'
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'
@@ -2976,7 +2976,24 @@ export const SettingsManager: React.FC = () => {
                 >
                   <div className="font-bold text-sm">80 mm</div>
                   <div className="text-[11px] opacity-80 mt-0.5">
-                    {language === 'fr' ? 'Format standard POS (48 col.)' : 'Standard POS format (48 cols)'}
+                    {language === 'fr' ? 'Thermique POS (48 col.)' : 'Thermal POS (48 cols)'}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPrinterConfig({ ...printerConfig, paperWidth: '58mm', migratedToHalfA4: true })}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition ${
+                    printerConfig.paperWidth === '58mm'
+                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500'
+                      : theme === 'dark'
+                      ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600'
+                      : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="font-bold text-sm">58 mm</div>
+                  <div className="text-[11px] opacity-80 mt-0.5">
+                    {language === 'fr' ? 'Thermique compact (32 col.)' : 'Compact thermal (32 cols)'}
                   </div>
                 </button>
               </div>
