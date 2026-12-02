@@ -125,8 +125,8 @@ export const buildThermalReceiptHtml = (
   const is58mm = config.paperWidth === '58mm';
   const widthMm = isEnvelope10 ? '241mm' : is58mm ? '58mm' : '80mm';
   const contentWidthMm = isEnvelope10 ? '230mm' : is58mm ? '48mm' : '72mm';
-  const fontSize = is58mm ? '10px' : '11px';
-  const titleSize = is58mm ? '13px' : '15px';
+  const fontSize = is58mm ? '12px' : '13px';
+  const titleSize = is58mm ? '15px' : '17px';
   const subTotalGross = invoice.subtotalGross || invoice.totalNet;
   const discountTotal = invoice.totalDiscount || 0;
   const netDue = invoice.totalNet;
@@ -166,14 +166,14 @@ export const buildThermalReceiptHtml = (
         const unitLabel = formatUnit(item.unit, language);
         return `
           <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 2px 5px; color: #64748b; font-family: monospace; font-size: 9px;">${idx + 1}</td>
-            <td style="padding: 2px 5px; font-weight: 600; color: #0f172a;">
+            <td style="padding: 2.5px 6px; color: #64748b; font-family: monospace; font-size: 11px;">${idx + 1}</td>
+            <td style="padding: 2.5px 6px; font-weight: 600; color: #0f172a;">
               ${item.productName}
-              ${item.discountAmount > 0 ? `<span style="font-size: 8.5px; color: #b45309; margin-left: 4px;">(${isEn ? 'Disc' : 'Rem'}: -${formatFCFA(item.discountAmount)})</span>` : ''}
+              ${item.discountAmount > 0 ? `<span style="font-size: 10.5px; color: #b45309; margin-left: 4px;">(${isEn ? 'Disc' : 'Rem'}: -${formatFCFA(item.discountAmount)})</span>` : ''}
             </td>
-            <td style="padding: 2px 5px; text-align: center; font-weight: 700; white-space: nowrap;">${item.quantity} ${unitLabel}</td>
-            <td style="padding: 2px 5px; text-align: right; font-family: monospace; white-space: nowrap;">${formatFCFA(item.unitPrice)}</td>
-            <td style="padding: 2px 5px; text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; white-space: nowrap;">${formatFCFA(lineTotal)}</td>
+            <td style="padding: 2.5px 6px; text-align: center; font-weight: 700; white-space: nowrap;">${item.quantity} ${unitLabel}</td>
+            <td style="padding: 2.5px 6px; text-align: right; font-family: monospace; white-space: nowrap;">${formatFCFA(item.unitPrice)}</td>
+            <td style="padding: 2.5px 6px; text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; white-space: nowrap;">${formatFCFA(lineTotal)}</td>
           </tr>
         `;
       })
@@ -192,7 +192,7 @@ export const buildThermalReceiptHtml = (
         <style>
           @page {
             size: 9.5in 4.125in;
-            margin: 4mm;
+            margin: 3.5mm 4mm;
           }
           @media print {
             html, body {
@@ -204,8 +204,8 @@ export const buildThermalReceiptHtml = (
               color: #0f172a !important;
             }
             .envelope-10-sheet {
-              width: 230mm !important;
-              min-height: 95mm !important;
+              width: 232mm !important;
+              min-height: 96mm !important;
               margin: 0 auto !important;
               padding: 2mm 4mm !important;
               box-shadow: none !important;
@@ -215,8 +215,8 @@ export const buildThermalReceiptHtml = (
           * { box-sizing: border-box; }
           body {
             font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
-            font-size: 9.5px;
-            line-height: 1.2;
+            font-size: 11.5px;
+            line-height: 1.25;
             color: #0f172a;
             background: #fff;
             margin: 0;
@@ -225,8 +225,8 @@ export const buildThermalReceiptHtml = (
             print-color-adjust: exact;
           }
           .envelope-10-sheet {
-            width: 230mm;
-            min-height: 95mm;
+            width: 232mm;
+            min-height: 96mm;
             margin: 0 auto;
             padding: 2mm 4mm;
             display: flex;
@@ -243,37 +243,37 @@ export const buildThermalReceiptHtml = (
         <div class="envelope-10-sheet">
           <div>
             <!-- Top Header Row (Envelope #10: 9.5" x 4.125" / 241 x 105 mm) -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #0f172a; padding-bottom: 1.8mm; margin-bottom: 1.8mm; gap: 5mm;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #0f172a; padding-bottom: 2mm; margin-bottom: 2mm; gap: 5mm;">
               <div style="display: flex; align-items: flex-start; gap: 2.5mm; flex: 1;">
                 ${config.showLogo && effectiveReceiptLogo ? `
-                  <img src="${effectiveReceiptLogo}" alt="${settings.name || 'SCOOPS BIR SAA'}" style="height: 10.5mm; width: 10.5mm; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1px; background: #fff;" />
+                  <img src="${effectiveReceiptLogo}" alt="${settings.name || 'SCOOPS BIR SAA'}" style="height: 11.5mm; width: 11.5mm; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1px; background: #fff;" />
                 ` : ''}
                 <div>
-                  <div style="font-size: 12px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #065f46;">${settings.name || 'SCOOPS BIR SAA'}</div>
-                  <div style="font-size: 8.5px; color: #475569;">
+                  <div style="font-size: 14px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #065f46;">${settings.name || 'SCOOPS BIR SAA'}</div>
+                  <div style="font-size: 10.5px; color: #475569;">
                     ${settings.legalStatus ? `<b>${settings.legalStatus}</b>` : ''}${settings.legalStatus && fullAddress ? ' · ' : ''}${fullAddress || ''}
                   </div>
-                  <div style="font-size: 8.5px; color: #334155;">
+                  <div style="font-size: 10.5px; color: #334155;">
                     ${settings.phone1 ? `${isEn ? 'Tel' : 'Tél'}: ${settings.phone1}${settings.phone2 ? ' / ' + settings.phone2 : ''}` : ''}
                     ${(settings.taxId || settings.tradeRegisterNumber) ? ` · ${settings.taxId ? `NIF: ${settings.taxId}` : ''}${settings.taxId && settings.tradeRegisterNumber ? ' | ' : ''}${settings.tradeRegisterNumber ? `RCCM: ${settings.tradeRegisterNumber}` : ''}` : ''}
                   </div>
-                  ${displaySpName ? `<div style="font-size: 8.5px; font-weight: 700; color: #065f46;">${isEn ? 'Sales Point:' : 'Point de vente :'} ${displaySpName}</div>` : ''}
+                  ${displaySpName ? `<div style="font-size: 10.5px; font-weight: 700; color: #065f46;">${isEn ? 'Sales Point:' : 'Point de vente :'} ${displaySpName}</div>` : ''}
                 </div>
               </div>
 
               <!-- Right Document Metadata & Customer Box -->
-              <div style="min-width: 82mm; text-align: right;">
+              <div style="min-width: 90mm; text-align: right;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 6px;">
-                  ${isReprint ? `<span style="font-size: 8px; font-weight: 800; color: #b45309;">*** ${isEn ? 'DUPLICATE' : 'DUPLICATA'} ***</span>` : ''}
-                  <span style="display: inline-block; background: #0f172a; color: #fff; font-weight: 800; font-size: 8.5px; padding: 1.5px 6px; border-radius: 3px; letter-spacing: 0.4px;">
+                  ${isReprint ? `<span style="font-size: 10px; font-weight: 800; color: #b45309;">*** ${isEn ? 'DUPLICATE' : 'DUPLICATA'} ***</span>` : ''}
+                  <span style="display: inline-block; background: #0f172a; color: #fff; font-weight: 800; font-size: 10.5px; padding: 1.5px 6px; border-radius: 3px; letter-spacing: 0.4px;">
                     ${isEn ? 'CASH RECEIPT' : 'TICKET DE CAISSE'}
                   </span>
-                  <span style="font-size: 10.5px; font-weight: 900; font-family: monospace;">N° ${invoice.number}</span>
+                  <span style="font-size: 12.5px; font-weight: 900; font-family: monospace;">N° ${invoice.number}</span>
                 </div>
-                <div style="font-size: 8.5px; color: #334155; margin-top: 1px;">
+                <div style="font-size: 10.5px; color: #334155; margin-top: 1.5px;">
                   ${isEn ? 'Date:' : 'Date :'} <b>${formatDate(invoice.date)}</b> ${invoice.time || '10:00'} · ${isEn ? 'Cashier:' : 'Caissier :'} <b>${invoice.userName}</b>
                 </div>
-                <div style="margin-top: 1.5px; padding: 1.5px 5px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 3px; text-align: left; font-size: 8.5px;">
+                <div style="margin-top: 2px; padding: 2px 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 3px; text-align: left; font-size: 10.5px;">
                   <span style="color: #64748b; font-weight: 700;">${isEn ? 'CUSTOMER:' : 'CLIENT :'}</span>
                   <b style="color: #0f172a;"> ${invoice.customerName || (isEn ? 'Walk-in Cash Customer' : 'Client Comptant')}</b>
                   ${invoice.customerPhone ? `<span style="color: #475569;"> (${invoice.customerPhone})</span>` : ''}
@@ -284,58 +284,58 @@ export const buildThermalReceiptHtml = (
             <!-- Items Table -->
             <table>
               <thead>
-                <tr style="background: #f1f5f9; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; font-size: 8.5px; text-transform: uppercase; color: #334155;">
-                  <th style="padding: 2px 5px; text-align: left; width: 22px;">#</th>
-                  <th style="padding: 2px 5px; text-align: left;">${isEn ? 'Description' : 'Désignation'}</th>
-                  <th style="padding: 2px 5px; text-align: center;">${isEn ? 'Qty' : 'Qté'}</th>
-                  <th style="padding: 2px 5px; text-align: right;">${isEn ? 'Unit Price' : 'P.U'}</th>
-                  <th style="padding: 2px 5px; text-align: right;">${isEn ? 'Total' : 'Total Net'}</th>
+                <tr style="background: #f1f5f9; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; font-size: 10.5px; text-transform: uppercase; color: #334155;">
+                  <th style="padding: 3px 6px; text-align: left; width: 24px;">#</th>
+                  <th style="padding: 3px 6px; text-align: left;">${isEn ? 'Description' : 'Désignation'}</th>
+                  <th style="padding: 3px 6px; text-align: center;">${isEn ? 'Qty' : 'Qté'}</th>
+                  <th style="padding: 3px 6px; text-align: right;">${isEn ? 'Unit Price' : 'P.U'}</th>
+                  <th style="padding: 3px 6px; text-align: right;">${isEn ? 'Total' : 'Total Net'}</th>
                 </tr>
               </thead>
-              <tbody style="font-size: 9px;">
+              <tbody style="font-size: 11px;">
                 ${env10ItemsHtml}
               </tbody>
             </table>
           </div>
 
           <!-- Bottom Row: Payment Info + Notice (Left) & Totals Box (Right) -->
-          <div style="border-top: 1.5px solid #0f172a; padding-top: 1.8mm; margin-top: 1.8mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 5mm;">
-            <div style="flex: 1; font-size: 8.5px; color: #334155;">
+          <div style="border-top: 1.5px solid #0f172a; padding-top: 2mm; margin-top: 2mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 5mm;">
+            <div style="flex: 1; font-size: 10.5px; color: #334155;">
               <div>
                 <span style="font-weight: 700;">${isEn ? 'Payment:' : 'Règlement :'}</span>
                 <span style="font-weight: 800; color: #0f172a;"> ${paymentMethodLabel}</span>
                 ${invoice.payments?.[0]?.reference ? `<span style="font-family: monospace; color: #475569;"> · Réf: ${invoice.payments[0].reference}</span>` : ''}
                 ${isCredit && invoice.creditDueDate ? `<span style="color: #b45309; font-weight: 700;"> · ${isEn ? 'Due:' : 'Échéance :'} ${formatDate(invoice.creditDueDate)}</span>` : ''}
               </div>
-              <div style="font-size: 8px; color: #475569; margin-top: 1px; line-height: 1.2;">
+              <div style="font-size: 10px; color: #475569; margin-top: 1.5px; line-height: 1.25;">
                 ${config.footerMessage || settings.ticketFooterNotice || (isEn ? 'Thank you for your trust!' : 'Merci de votre fidélité !')}
               </div>
               ${config.showBarcode ? `
-                <div style="margin-top: 1.5px; display: flex; align-items: center; gap: 5px;">
-                  <span style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 11px; letter-spacing: 1.5px;">*${barcodeNumber}*</span>
-                  <span style="font-size: 7.5px; color: #64748b; font-family: monospace;">${invoice.number}</span>
+                <div style="margin-top: 2px; display: flex; align-items: center; gap: 6px;">
+                  <span style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 13px; letter-spacing: 1.5px;">*${barcodeNumber}*</span>
+                  <span style="font-size: 9.5px; color: #64748b; font-family: monospace;">${invoice.number}</span>
                 </div>
               ` : ''}
             </div>
 
             <!-- Totals Box -->
-            <div style="min-width: 78mm; border: 1px solid #cbd5e1; border-radius: 3px; padding: 1.5mm 3mm; background: #f8fafc; font-size: 9px;">
+            <div style="min-width: 84mm; border: 1px solid #cbd5e1; border-radius: 3px; padding: 2mm 3.5mm; background: #f8fafc; font-size: 11px;">
               ${discountTotal > 0 ? `
-                <div style="display: flex; justify-content: space-between; margin-bottom: 1px; color: #475569;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1.5px; color: #475569;">
                   <span>${isEn ? 'Gross Subtotal:' : 'Sous-total brut :'}</span>
                   <span style="font-family: monospace;">${formatFCFA(subTotalGross)}</span>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 1px; color: #b45309; font-weight: 600;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1.5px; color: #b45309; font-weight: 600;">
                   <span>${isEn ? 'Discount:' : 'Remise déduite :'}</span>
                   <span style="font-family: monospace;">-${formatFCFA(discountTotal)}</span>
                 </div>
               ` : ''}
-              <div style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 900; padding: 1px 0; margin: 1px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; color: #0f172a;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 900; padding: 1.5px 0; margin: 1.5px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; color: #0f172a;">
                 <span>${isEn ? 'NET TO PAY:' : 'NET À PAYER :'}</span>
                 <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
               </div>
               ${isCredit ? `
-                <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 700;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1.5px; font-weight: 700;">
                   <span>${isEn ? 'Downpayment paid:' : 'Acompte versé :'}</span>
                   <span style="font-family: monospace;">${formatFCFA(amountPaid)}</span>
                 </div>
@@ -344,7 +344,7 @@ export const buildThermalReceiptHtml = (
                   <span style="font-family: monospace;">${formatFCFA(remainingDue)}</span>
                 </div>
               ` : mainPaymentMethod === 'espèces' ? `
-                <div style="display: flex; justify-content: space-between; margin-top: 1px;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1.5px;">
                   <span>${isEn ? 'Cash Received:' : 'Espèces reçues :'}</span>
                   <span style="font-family: monospace; font-weight: 700;">${formatFCFA(amountReceived)}</span>
                 </div>
@@ -354,13 +354,13 @@ export const buildThermalReceiptHtml = (
                     <span style="font-family: monospace;">${formatFCFA(changeDue)}</span>
                   </div>
                 ` : `
-                  <div style="display: flex; justify-content: space-between; margin-top: 1px; font-size: 8.5px; color: #475569;">
+                  <div style="display: flex; justify-content: space-between; margin-top: 1px; font-size: 10.5px; color: #475569;">
                     <span>${isEn ? 'Exact amount' : 'Compte exact'}</span>
                     <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
                   </div>
                 `}
               ` : `
-                <div style="display: flex; justify-content: space-between; margin-top: 1px; font-weight: 700;">
+                <div style="display: flex; justify-content: space-between; margin-top: 1.5px; font-weight: 700;">
                   <span>${isEn ? 'Amount Paid:' : 'Montant réglé :'}</span>
                   <span style="font-family: monospace;">${formatFCFA(netDue)}</span>
                 </div>
@@ -392,11 +392,11 @@ export const buildThermalReceiptHtml = (
         return `
           <div style="margin-bottom: 3px;">
             <div style="font-weight: bold; word-break: break-word;">${item.productName}</div>
-            <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
+            <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
               <span>${item.quantity} ${formatUnit(item.unit, language)} x ${unitPriceFormatted}</span>
               <span style="font-weight: bold;">${totalFormatted}</span>
             </div>
-            ${item.discountAmount > 0 ? `<div style="font-size: 8.5px; color: #333;">Remise: -${formatFCFA(item.discountAmount)}</div>` : ''}
+            ${item.discountAmount > 0 ? `<div style="font-size: 10.5px; color: #333;">Remise: -${formatFCFA(item.discountAmount)}</div>` : ''}
           </div>
         `;
       } else {
@@ -404,7 +404,7 @@ export const buildThermalReceiptHtml = (
           <tr style="vertical-align: top;">
             <td style="padding: 2px 0; word-break: break-word; max-width: 36mm;">
               ${item.productName}
-              ${item.discountAmount > 0 ? `<br><small style="font-size: 9px;">(Rem: -${formatFCFA(item.discountAmount)})</small>` : ''}
+              ${item.discountAmount > 0 ? `<br><small style="font-size: 11px;">(Rem: -${formatFCFA(item.discountAmount)})</small>` : ''}
             </td>
             <td style="text-align: center; padding: 2px 2px; white-space: nowrap;">${item.quantity} ${formatUnit(item.unit, language) || ''}</td>
             <td style="text-align: right; padding: 2px 2px;">${unitPriceFormatted}</td>
@@ -419,8 +419,8 @@ export const buildThermalReceiptHtml = (
   const barcodeHtml = config.showBarcode
     ? `
       <div style="text-align: center; margin-top: 6px; padding-top: 4px; border-top: 1px dashed #666;">
-        <div style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 16px; letter-spacing: 2px;">*${barcodeNumber}*</div>
-        <div style="font-size: 9px; font-family: monospace;">${invoice.number}</div>
+        <div style="font-family: 'Libre Barcode 39', 'Courier New', monospace; font-size: 18px; letter-spacing: 2px;">*${barcodeNumber}*</div>
+        <div style="font-size: 11px; font-family: monospace;">${invoice.number}</div>
       </div>
     `
     : '';
@@ -495,36 +495,36 @@ export const buildThermalReceiptHtml = (
         <!-- Store Header -->
         <div class="text-center">
           <div style="font-size: ${titleSize}; font-weight: 900; letter-spacing: 0.5px;">${settings.name || 'SCOOPS BIR SAA'}</div>
-          ${settings.legalStatus ? `<div style="font-size: 8.5px; margin-top: 1px;">${settings.legalStatus}</div>` : ''}
-          ${fullAddress ? `<div style="font-size: 9px; margin-top: 2px;">${fullAddress}</div>` : ''}
-          ${settings.phone1 ? `<div style="font-size: 9px;">Tél: ${settings.phone1} ${settings.phone2 ? '/ ' + settings.phone2 : ''}</div>` : ''}
-          ${(settings.taxId || settings.tradeRegisterNumber) ? `<div style="font-size: 8.5px;">${settings.taxId ? `NIF: ${settings.taxId}` : ''}${settings.taxId && settings.tradeRegisterNumber ? ' | ' : ''}${settings.tradeRegisterNumber ? `RCCM: ${settings.tradeRegisterNumber}` : ''}</div>` : ''}
-          ${displaySpName ? `<div style="font-size: 9px; font-weight: bold; margin-top: 2px;">Point de vente : ${displaySpName}</div>` : ''}
+          ${settings.legalStatus ? `<div style="font-size: 10.5px; margin-top: 1px;">${settings.legalStatus}</div>` : ''}
+          ${fullAddress ? `<div style="font-size: 11px; margin-top: 2px;">${fullAddress}</div>` : ''}
+          ${settings.phone1 ? `<div style="font-size: 11px;">Tél: ${settings.phone1} ${settings.phone2 ? '/ ' + settings.phone2 : ''}</div>` : ''}
+          ${(settings.taxId || settings.tradeRegisterNumber) ? `<div style="font-size: 10.5px;">${settings.taxId ? `NIF: ${settings.taxId}` : ''}${settings.taxId && settings.tradeRegisterNumber ? ' | ' : ''}${settings.tradeRegisterNumber ? `RCCM: ${settings.tradeRegisterNumber}` : ''}</div>` : ''}
+          ${displaySpName ? `<div style="font-size: 11px; font-weight: bold; margin-top: 2px;">Point de vente : ${displaySpName}</div>` : ''}
         </div>
 
         <div class="double-sep"></div>
 
         <!-- Ticket Info -->
         <div>
-          ${isReprint ? `<div class="text-center font-bold" style="font-size: 11px; padding: 1px 0; border: 1px solid #000; margin-bottom: 3px;">*** DUPLICATA / RÉIMPRESSION ***</div>` : ''}
+          ${isReprint ? `<div class="text-center font-bold" style="font-size: 13px; padding: 1px 0; border: 1px solid #000; margin-bottom: 3px;">*** DUPLICATA / RÉIMPRESSION ***</div>` : ''}
           <div style="display: flex; justify-content: space-between;">
             <span>TICKET N°:</span>
             <span class="font-bold">${invoice.number}</span>
           </div>
-          <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
+          <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
             <span>Date: ${invoice.date}</span>
             <span>Heure: ${invoice.time || '10:00'}</span>
           </div>
-          <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
+          <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
             <span>Caissier: ${invoice.userName}</span>
             <span>Rôle: ${invoice.userRole}</span>
           </div>
           ${invoice.customerName && invoice.customerName !== 'Client Comptant'
-            ? `<div style="font-size: 9.5px; margin-top: 1px;">
+            ? `<div style="font-size: 11.5px; margin-top: 1px;">
                 <span>Client: <b>${invoice.customerName}</b></span>
-                ${invoice.customerPhone ? `<span style="font-size: 8.5px;"> (${invoice.customerPhone})</span>` : ''}
+                ${invoice.customerPhone ? `<span style="font-size: 10.5px;"> (${invoice.customerPhone})</span>` : ''}
               </div>`
-            : `<div style="font-size: 9.5px;">Client: Comptant</div>`}
+            : `<div style="font-size: 11.5px;">Client: Comptant</div>`}
         </div>
 
         <div class="sep"></div>
@@ -536,14 +536,14 @@ export const buildThermalReceiptHtml = (
             : `
             <table>
               <thead>
-                <tr style="border-bottom: 1px dashed #000; font-size: 9.5px;">
+                <tr style="border-bottom: 1px dashed #000; font-size: 11.5px;">
                   <th style="text-align: left; padding-bottom: 2px;">Désignation</th>
                   <th style="text-align: center; padding-bottom: 2px;">Qté</th>
                   <th style="text-align: right; padding-bottom: 2px;">P.U</th>
                   <th style="text-align: right; padding-bottom: 2px;">Total</th>
                 </tr>
               </thead>
-              <tbody style="font-size: 10px;">
+              <tbody style="font-size: 12px;">
                 ${itemsHtml}
               </tbody>
             </table>
@@ -557,11 +557,11 @@ export const buildThermalReceiptHtml = (
           ${
             discountTotal > 0
               ? `
-              <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
                 <span>Sous-total brut:</span>
                 <span>${formatFCFA(subTotalGross)}</span>
               </div>
-              <div style="display: flex; justify-content: space-between; font-size: 9.5px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
                 <span>Remise déduite:</span>
                 <span>-${formatFCFA(discountTotal)}</span>
               </div>
@@ -569,13 +569,13 @@ export const buildThermalReceiptHtml = (
               : ''
           }
           
-          <div style="display: flex; justify-content: space-between; font-size: ${is58mm ? '12px' : '14px'}; font-weight: 900; margin: 3px 0; padding: 2px 0; border-top: 1px solid #000; border-bottom: 1px solid #000;">
+          <div style="display: flex; justify-content: space-between; font-size: ${is58mm ? '14px' : '16px'}; font-weight: 900; margin: 3px 0; padding: 2px 0; border-top: 1px solid #000; border-bottom: 1px solid #000;">
             <span>NET À PAYER:</span>
             <span>${formatFCFA(netDue)}</span>
           </div>
 
           <!-- Payment Details -->
-          <div style="font-size: 9.5px; margin-top: 2px;">
+          <div style="font-size: 11.5px; margin-top: 2px;">
             <div style="display: flex; justify-content: space-between;">
               <span>Règlement:</span>
               <span class="font-bold" style="text-transform: uppercase;">
@@ -595,7 +595,7 @@ export const buildThermalReceiptHtml = (
                     <span>Reste à payer (Dette):</span>
                     <span>${formatFCFA(remainingDue)}</span>
                   </div>
-                  ${invoice.creditDueDate ? `<div style="font-size: 8.5px;">Échéance prévue: ${invoice.creditDueDate}</div>` : ''}
+                  ${invoice.creditDueDate ? `<div style="font-size: 10.5px;">Échéance prévue: ${invoice.creditDueDate}</div>` : ''}
                 </div>
               `
                 : `
@@ -613,13 +613,13 @@ export const buildThermalReceiptHtml = (
                         <span>Monnaie rendue :</span>
                         <span>${formatFCFA(changeDue)}</span>
                       </div>
-                      <div style="display: flex; justify-content: space-between; font-size: 8.5px; opacity: 0.85;">
+                      <div style="display: flex; justify-content: space-between; font-size: 10.5px; opacity: 0.85;">
                         <span>Net encaissé :</span>
                         <span>${formatFCFA(netDue)}</span>
                       </div>
                     `
                         : `
-                      <div style="display: flex; justify-content: space-between; font-size: 8.5px; opacity: 0.85;">
+                      <div style="display: flex; justify-content: space-between; font-size: 10.5px; opacity: 0.85;">
                         <span>Compte exact :</span>
                         <span>${formatFCFA(netDue)}</span>
                       </div>
@@ -634,7 +634,7 @@ export const buildThermalReceiptHtml = (
                     ${
                       invoice.payments?.[0]?.reference
                         ? `
-                      <div style="display: flex; justify-content: space-between; font-size: 8.5px;">
+                      <div style="display: flex; justify-content: space-between; font-size: 10.5px;">
                         <span>Réf transaction :</span>
                         <span style="font-family: monospace;">${invoice.payments[0].reference}</span>
                       </div>
@@ -651,10 +651,10 @@ export const buildThermalReceiptHtml = (
         <div class="double-sep"></div>
 
         <!-- Footer Notice -->
-        <div class="text-center" style="font-size: 8.5px; margin-top: 3px; line-height: 1.3;">
+        <div class="text-center" style="font-size: 10.5px; margin-top: 3px; line-height: 1.3;">
           <div>${config.footerMessage || settings.ticketFooterNotice || 'Merci de votre fidélité !'}</div>
-          <div style="margin-top: 2px; font-size: 8px;">Les provendes de qualité supérieure certifiées</div>
-          <div style="font-size: 7.5px; color: #444; margin-top: 2px;">SCOOPS BIR SAA POS v2.2 - Mode Hors-Ligne</div>
+          <div style="margin-top: 2px; font-size: 10px;">Les provendes de qualité supérieure certifiées</div>
+          <div style="font-size: 9.5px; color: #444; margin-top: 2px;">SCOOPS BIR SAA POS v2.2 - Mode Hors-Ligne</div>
         </div>
 
         ${barcodeHtml}

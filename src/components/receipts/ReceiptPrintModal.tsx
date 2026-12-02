@@ -235,7 +235,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             /* Envelope #10 Slip (9.5" x 4.125" ≈ 241mm x 105mm) */
             <div
               id="pos-thermal-receipt-slip"
-              className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 shadow-2xl select-none border border-slate-300 rounded-md p-4 flex flex-col justify-between text-[10px] font-sans transition-all"
+              className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 shadow-2xl select-none border border-slate-300 rounded-md p-4 flex flex-col justify-between text-xs font-sans transition-all"
               style={{
                 boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3), 0 8px 10px -6px rgba(0,0,0,0.2)',
               }}
@@ -248,18 +248,18 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                       <img
                         src={settings.logoUrl || DEFAULT_APP_LOGO}
                         alt={settings.name || 'SCOOPS BIR SAA'}
-                        className="w-11 h-11 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
+                        className="w-12 h-12 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
                       />
                     )}
                     <div className="space-y-0.5">
-                      <div className="font-black text-sm uppercase tracking-wide text-emerald-800">
+                      <div className="font-black text-base uppercase tracking-wide text-emerald-800">
                         {settings.name || 'SCOOPS BIR SAA'}
                       </div>
                       {settings.legalStatus && (
-                        <div className="text-[10px] font-semibold text-slate-600">{settings.legalStatus}</div>
+                        <div className="text-xs font-semibold text-slate-600">{settings.legalStatus}</div>
                       )}
-                      {fullAddress && <div className="text-[10px] text-slate-700">{fullAddress}</div>}
-                      <div className="text-[10px] text-slate-600">
+                      {fullAddress && <div className="text-xs text-slate-700">{fullAddress}</div>}
+                      <div className="text-xs text-slate-600">
                         {settings.phone1 && `${language === 'fr' ? 'Tél :' : 'Tel:'} ${settings.phone1}${settings.phone2 ? ` / ${settings.phone2}` : ''}`}
                         {(settings.taxId || settings.tradeRegisterNumber) && (
                           <span>
@@ -271,7 +271,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                         )}
                       </div>
                       {displaySalesPointName && (
-                        <div className="text-[10px] font-bold text-emerald-700">
+                        <div className="text-xs font-bold text-emerald-700">
                           {language === 'fr' ? 'Point de vente :' : 'Sales Point:'} {displaySalesPointName}
                         </div>
                       )}
@@ -279,20 +279,20 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                   </div>
 
                   {/* Right Receipt Identification & Customer */}
-                  <div className="min-w-[240px] text-right space-y-1">
-                    <div className="inline-block bg-slate-900 text-white px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider">
+                  <div className="min-w-[270px] text-right space-y-1">
+                    <div className="inline-block bg-slate-900 text-white px-2.5 py-0.5 rounded text-xs font-extrabold tracking-wider">
                       {language === 'fr' ? 'REÇU / TICKET DE CAISSE' : 'CASH RECEIPT'}
                     </div>
                     {isReprint && (
-                      <div className="text-[10px] font-bold text-amber-700">
+                      <div className="text-xs font-bold text-amber-700">
                         *** {language === 'fr' ? 'DUPLICATA / RÉIMPRESSION' : 'DUPLICATE / REPRINT'} ***
                       </div>
                     )}
-                    <div className="text-xs font-black font-mono text-slate-900">N° {invoice.number}</div>
-                    <div className="text-[10px] text-slate-700">
+                    <div className="text-sm font-black font-mono text-slate-900">N° {invoice.number}</div>
+                    <div className="text-xs text-slate-700">
                       {language === 'fr' ? 'Date :' : 'Date:'} <b>{formatDate(invoice.date)}</b> {invoice.time || '10:00'} · {language === 'fr' ? 'Caissier :' : 'Cashier:'} <b>{invoice.userName}</b>
                     </div>
-                    <div className="mt-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-left text-[10px]">
+                    <div className="mt-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-left text-xs">
                       <span className="text-slate-500 font-bold">{language === 'fr' ? 'CLIENT :' : 'CUSTOMER:'}</span>{' '}
                       <b className="text-slate-900">{invoice.customerName}</b>
                       {invoice.customerPhone && <span className="text-slate-600"> ({invoice.customerPhone})</span>}
@@ -301,9 +301,9 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 </div>
 
                 {/* Items Table */}
-                <table className="w-full border-collapse text-[10.5px]">
+                <table className="w-full border-collapse text-[12.5px]">
                   <thead>
-                    <tr className="bg-slate-100 border-y border-slate-400 text-[10px] uppercase text-slate-700">
+                    <tr className="bg-slate-100 border-y border-slate-400 text-xs uppercase text-slate-700">
                       <th className="py-1.5 px-2 text-left w-7">#</th>
                       <th className="py-1.5 px-2 text-left">{language === 'fr' ? 'Désignation' : 'Description'}</th>
                       <th className="py-1.5 px-2 text-center">{language === 'fr' ? 'Qté' : 'Qty'}</th>
@@ -316,11 +316,11 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                       const lineTotal = item.totalNet ?? Math.round(item.quantity * item.unitPrice);
                       return (
                         <tr key={idx}>
-                          <td className="py-1.5 px-2 font-mono text-slate-500 text-[10px]">{idx + 1}</td>
+                          <td className="py-1.5 px-2 font-mono text-slate-500 text-xs">{idx + 1}</td>
                           <td className="py-1.5 px-2 font-semibold text-slate-900">
                             {item.productName}
                             {item.discountAmount > 0 && (
-                              <span className="ml-1.5 text-[9.5px] font-normal text-amber-700">
+                              <span className="ml-1.5 text-[11.5px] font-normal text-amber-700">
                                 ({language === 'fr' ? 'Rem' : 'Disc'}: -{formatFCFA(item.discountAmount)})
                               </span>
                             )}
@@ -342,8 +342,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               </div>
 
               {/* Bottom Footer & Totals Row */}
-              <div className="border-t-2 border-slate-900 pt-3 mt-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4">
-                <div className="flex-1 text-[10px] text-slate-700 space-y-1">
+              <div className="border-t-2 border-slate-900 pt-2.5 mt-3 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4">
+                <div className="flex-1 text-xs text-slate-700 space-y-1">
                   <div>
                     <span className="font-bold">{language === 'fr' ? 'Mode de règlement :' : 'Payment Method:'}</span>{' '}
                     <span className="font-extrabold uppercase text-slate-900">
@@ -360,19 +360,19 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                       {language === 'fr' ? 'Date d\'échéance :' : 'Due date:'} {formatDate(invoice.creditDueDate)}
                     </div>
                   )}
-                  <div className="text-[9.5px] text-slate-600 leading-snug">
+                  <div className="text-[11.5px] text-slate-600 leading-snug">
                     {config.footerMessage || settings.ticketFooterNotice || (language === 'fr' ? 'Merci de votre fidélité !' : 'Thank you for your business!')}
                   </div>
                   {config.showBarcode && (
                     <div className="pt-1 flex items-center gap-2">
-                      <span className="font-mono text-xs tracking-widest font-bold text-slate-800">*||| || |||| |||*</span>
-                      <span className="text-[9px] font-mono text-slate-500">{invoice.number}</span>
+                      <span className="font-mono text-sm tracking-widest font-bold text-slate-800">*||| || |||| |||*</span>
+                      <span className="text-[11px] font-mono text-slate-500">{invoice.number}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Totals Box */}
-                <div className="min-w-[260px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[10.5px]">
+                <div className="min-w-[295px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[12.5px]">
                   {discountTotal > 0 && (
                     <>
                       <div className="flex justify-between text-slate-600">
@@ -385,7 +385,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                       </div>
                     </>
                   )}
-                  <div className="flex justify-between text-xs font-black border-y-2 border-slate-900 py-1 text-slate-900">
+                  <div className="flex justify-between text-sm font-black border-y-2 border-slate-900 py-1 text-slate-900">
                     <span>{language === 'fr' ? 'NET À PAYER :' : 'NET TO PAY:'}</span>
                     <span className="font-mono">{formatFCFA(netDue)}</span>
                   </div>
@@ -412,7 +412,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                           <span className="font-mono">{formatFCFA(changeDue)}</span>
                         </div>
                       ) : (
-                        <div className="flex justify-between text-[9.5px] text-slate-500">
+                        <div className="flex justify-between text-[11.5px] text-slate-500">
                           <span>{language === 'fr' ? 'Compte exact' : 'Exact amount'}</span>
                           <span className="font-mono">{formatFCFA(netDue)}</span>
                         </div>
@@ -432,7 +432,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
           <div
             id="pos-thermal-receipt-slip"
             className={`bg-white text-black font-mono shadow-2xl select-none border border-slate-300 rounded-xs transition-all relative ${
-              is58mm ? 'w-[270px] p-3 text-[10px]' : 'w-[370px] p-4 text-[11px]'
+              is58mm ? 'w-[285px] p-3 text-xs' : 'w-[390px] p-4 text-[13px]'
             }`}
             style={{
               fontFamily: "'Courier New', Courier, 'Lucida Console', monospace",
@@ -455,23 +455,23 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
 
             {/* Store Header */}
             <div className="text-center space-y-0.5">
-              <div className="font-black text-sm tracking-wide">{settings.name || 'SCOOPS BIR SAA'}</div>
-              {settings.legalStatus && <div className="text-[9px] opacity-80">{settings.legalStatus}</div>}
-              {fullAddress && <div className="text-[9.5px]">{fullAddress}</div>}
+              <div className="font-black text-base tracking-wide">{settings.name || 'SCOOPS BIR SAA'}</div>
+              {settings.legalStatus && <div className="text-[11px] opacity-80">{settings.legalStatus}</div>}
+              {fullAddress && <div className="text-[11.5px]">{fullAddress}</div>}
               {settings.phone1 && (
-                <div className="text-[9px]">
+                <div className="text-[11px]">
                   {language === 'fr' ? 'Tél :' : 'Tel:'} {settings.phone1} {settings.phone2 ? `/ ${settings.phone2}` : ''}
                 </div>
               )}
               {(settings.taxId || settings.tradeRegisterNumber) && (
-                <div className="text-[8.5px]">
+                <div className="text-[10.5px]">
                   {settings.taxId ? `NIF : ${settings.taxId}` : ''}
                   {settings.taxId && settings.tradeRegisterNumber ? ' | ' : ''}
                   {settings.tradeRegisterNumber ? `RCCM : ${settings.tradeRegisterNumber}` : ''}
                 </div>
               )}
               {displaySalesPointName && (
-                <div className="font-bold text-[9.5px] mt-1">
+                <div className="font-bold text-[11.5px] mt-1">
                   {language === 'fr' ? 'Point de vente :' : 'Sales Point:'} {displaySalesPointName}
                 </div>
               )}
@@ -480,7 +480,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             <div className="border-b-2 border-black my-2" />
 
             {/* Receipt Identification */}
-            <div className="space-y-0.5 text-[9.5px]">
+            <div className="space-y-0.5 text-[11.5px]">
               {isReprint && (
                 <div className="text-center font-bold border border-black py-0.5 my-1">
                   *** {language === 'fr' ? 'DUPLICATA / RÉIMPRESSION' : 'DUPLICATE / REPRINT'} ***
@@ -508,7 +508,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
 
             {/* Line items list */}
             {!is58mm ? (
-              <table className="w-full border-collapse text-[10px]">
+              <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-dashed border-black">
                     <th className="text-left pb-1 font-bold">
@@ -533,7 +533,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                         <td className="py-1 pr-1 break-words font-medium">
                           {item.productName}
                           {item.discountAmount > 0 && (
-                            <div className="text-[8.5px] opacity-75">
+                            <div className="text-[10.5px] opacity-75">
                               (Rem: -{formatFCFA(item.discountAmount)})
                             </div>
                           )}
@@ -553,7 +553,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 </tbody>
               </table>
             ) : (
-              <div className="space-y-1.5 text-[9.5px]">
+              <div className="space-y-1.5 text-[11.5px]">
                 {invoice.items.map((item, idx) => {
                   const lineTotal = item.totalNet || item.quantity * item.unitPrice;
                   return (
@@ -568,7 +568,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                         </span>
                       </div>
                       {item.discountAmount > 0 && (
-                        <div className="text-[8.5px] opacity-75">
+                        <div className="text-[10.5px] opacity-75">
                           Remise: -{formatFCFA(item.discountAmount)}
                         </div>
                       )}
@@ -584,24 +584,24 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             <div className="space-y-1">
               {discountTotal > 0 && (
                 <>
-                  <div className="flex justify-between text-[9.5px]">
+                  <div className="flex justify-between text-[11.5px]">
                     <span>{language === 'fr' ? 'Sous-total brut :' : 'Gross Subtotal:'}</span>
                     <span>{formatFCFA(subTotalGross)}</span>
                   </div>
-                  <div className="flex justify-between text-[9.5px]">
+                  <div className="flex justify-between text-[11.5px]">
                     <span>{language === 'fr' ? 'Remise déduite :' : 'Discount deducted:'}</span>
                     <span>-{formatFCFA(discountTotal)}</span>
                   </div>
                 </>
               )}
 
-              <div className="flex justify-between text-sm sm:text-base font-black border-y-2 border-black py-1 my-1">
+              <div className="flex justify-between text-base sm:text-lg font-black border-y-2 border-black py-1 my-1">
                 <span>{language === 'fr' ? 'NET À PAYER :' : 'NET TO PAY:'}</span>
                 <span>{formatFCFA(netDue)}</span>
               </div>
 
               {/* Payment Settlement */}
-              <div className="text-[9.5px] space-y-1 pt-0.5">
+              <div className="text-[11.5px] space-y-1 pt-0.5">
                 <div className="flex justify-between">
                   <span>{language === 'fr' ? 'Règlement :' : 'Payment:'}</span>
                   <span className="font-bold uppercase">
@@ -622,7 +622,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                       <span>{formatFCFA(remainingDue)}</span>
                     </div>
                     {invoice.creditDueDate && (
-                      <div className="text-[8.5px] mt-0.5">
+                      <div className="text-[10.5px] mt-0.5">
                         {language === 'fr' ? 'Date d\'échéance :' : 'Due date:'} {invoice.creditDueDate}
                       </div>
                     )}
@@ -641,13 +641,13 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                               <span>{language === 'fr' ? 'Monnaie rendue :' : 'Change given:'}</span>
                               <span>{formatFCFA(changeDue)}</span>
                             </div>
-                            <div className="flex justify-between opacity-80 text-[8.5px]">
+                            <div className="flex justify-between opacity-80 text-[10.5px]">
                               <span>{language === 'fr' ? 'Net encaissé :' : 'Net tendered:'}</span>
                               <span>{formatFCFA(netDue)}</span>
                             </div>
                           </>
                         ) : (
-                          <div className="flex justify-between opacity-80 text-[8.5px]">
+                          <div className="flex justify-between opacity-80 text-[10.5px]">
                             <span>{language === 'fr' ? 'Compte exact' : 'Exact amount tendered'}</span>
                             <span>{formatFCFA(netDue)}</span>
                           </div>
@@ -662,7 +662,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                           <span className="font-bold">{formatFCFA(netDue)}</span>
                         </div>
                         {invoice.payments?.[0]?.reference && (
-                          <div className="flex justify-between opacity-80 text-[8.5px]">
+                          <div className="flex justify-between opacity-80 text-[10.5px]">
                             <span>{language === 'fr' ? 'Réf transaction :' : 'Ref:'}</span>
                             <span className="font-mono">{invoice.payments[0].reference}</span>
                           </div>
@@ -677,18 +677,18 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             <div className="border-b border-black my-2" />
 
             {/* Footer Message */}
-            <div className="text-center text-[8.5px] space-y-1 leading-tight">
+            <div className="text-center text-[10.5px] space-y-1 leading-tight">
               <div>{config.footerMessage || settings.ticketFooterNotice || (language === 'fr' ? 'Merci de votre fidélité !' : 'Thank you for your business!')}</div>
-              <div className="text-[8px] opacity-80">SCOOPS BIR SAA POS &middot; {language === 'fr' ? 'Provenderie Certifiée' : 'Certified Feed Mill'}</div>
+              <div className="text-[10px] opacity-80">SCOOPS BIR SAA POS &middot; {language === 'fr' ? 'Provenderie Certifiée' : 'Certified Feed Mill'}</div>
             </div>
 
             {/* Simulated Barcode */}
             {config.showBarcode && (
               <div className="mt-2 text-center border-t border-dashed border-black pt-2">
-                <div className="font-mono text-xs tracking-widest font-bold">
+                <div className="font-mono text-sm tracking-widest font-bold">
                   *||| | |||| | ||| |||| |*
                 </div>
-                <div className="text-[8px] font-mono mt-0.5">{invoice.number}</div>
+                <div className="text-[10px] font-mono mt-0.5">{invoice.number}</div>
               </div>
             )}
           </div>
@@ -763,7 +763,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         @media print {
           @page {
             size: ${isEnvelope10 ? '9.5in 4.125in' : is58mm ? '58mm auto' : '80mm auto'};
-            margin: ${isEnvelope10 ? '4mm' : '0'};
+            margin: ${isEnvelope10 ? '3.5mm 4mm' : '0'};
           }
           body {
             background: #fff !important;
@@ -778,9 +778,9 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: ${isEnvelope10 ? '230mm' : is58mm ? '58mm' : '80mm'} !important;
-            max-width: ${isEnvelope10 ? '230mm' : is58mm ? '58mm' : '80mm'} !important;
-            min-height: ${isEnvelope10 ? '95mm' : 'auto'} !important;
+            width: ${isEnvelope10 ? '232mm' : is58mm ? '58mm' : '80mm'} !important;
+            max-width: ${isEnvelope10 ? '232mm' : is58mm ? '58mm' : '80mm'} !important;
+            min-height: ${isEnvelope10 ? '96mm' : 'auto'} !important;
             box-shadow: none !important;
             border: ${isEnvelope10 ? '1px solid #cbd5e1' : 'none'} !important;
             padding: ${isEnvelope10 ? '2mm 4mm' : '2mm'} !important;

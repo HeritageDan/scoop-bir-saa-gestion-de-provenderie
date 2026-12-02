@@ -483,7 +483,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           {printFormat === 'ticket' && (
             <div
               id="printable-invoice-ticket"
-              className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-[10px] leading-tight flex flex-col justify-between print:shadow-none print:m-0"
+              className="w-full max-w-[912px] min-h-[396px] bg-white text-slate-900 p-4 rounded-lg shadow-md border border-slate-300 font-sans text-xs leading-tight flex flex-col justify-between print:shadow-none print:m-0"
             >
               <div>
                 {/* Header */}
@@ -492,32 +492,32 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     <img
                       src={settings.logoUrl || DEFAULT_APP_LOGO}
                       alt={settings.name}
-                      className="w-11 h-11 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
+                      className="w-12 h-12 object-contain rounded border border-slate-300 p-0.5 bg-white shrink-0"
                     />
                     <div className="space-y-0.5">
-                      <div className="font-black text-sm uppercase text-emerald-800">{settings.name}</div>
-                      {settings.legalStatus && <div className="text-[10px] font-semibold text-slate-600">{settings.legalStatus}</div>}
-                      {companyFullAddress && <div className="text-[10px] text-slate-700">{companyFullAddress}</div>}
-                      <div className="text-[10px] text-slate-600">
+                      <div className="font-black text-base uppercase text-emerald-800">{settings.name}</div>
+                      {settings.legalStatus && <div className="text-xs font-semibold text-slate-600">{settings.legalStatus}</div>}
+                      {companyFullAddress && <div className="text-xs text-slate-700">{companyFullAddress}</div>}
+                      <div className="text-xs text-slate-600">
                         {language === 'fr' ? 'Tél :' : 'Tel:'} {settings.phone1} {settings.phone2 ? `/ ${settings.phone2}` : ''} · NIF: {settings.taxId} | RCCM: {settings.tradeRegisterNumber}
                       </div>
                       {displaySalesPointName && (
-                        <div className="text-[10px] font-bold text-emerald-800">
+                        <div className="text-xs font-bold text-emerald-800">
                           {language === 'fr' ? 'Point de vente :' : 'Sales Point:'} {displaySalesPointName}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  <div className="min-w-[230px] text-right space-y-1">
-                    <div className="inline-block bg-slate-900 text-white px-2.5 py-0.5 rounded text-[10px] font-extrabold tracking-wider">
+                  <div className="min-w-[270px] text-right space-y-1">
+                    <div className="inline-block bg-slate-900 text-white px-2.5 py-0.5 rounded text-xs font-extrabold tracking-wider">
                       {language === 'fr' ? 'REÇU / TICKET DE CAISSE' : 'CASH RECEIPT'}
                     </div>
-                    <div className="text-xs font-black font-mono">N° {invoice.number}</div>
-                    <div className="text-[10px] text-slate-700">
+                    <div className="text-sm font-black font-mono">N° {invoice.number}</div>
+                    <div className="text-xs text-slate-700">
                       {formatDate(invoice.date)} {invoice.time} · {language === 'fr' ? 'Caissier :' : 'Cashier:'} <b>{invoice.userName}</b>
                     </div>
-                    <div className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-left text-[10px]">
+                    <div className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded text-left text-xs">
                       <span className="text-slate-500 font-bold">{language === 'fr' ? 'CLIENT :' : 'CUSTOMER:'}</span>{' '}
                       <b>{invoice.customerName}</b>
                       {invoice.customerPhone && <span className="text-slate-600"> ({invoice.customerPhone})</span>}
@@ -526,9 +526,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 </div>
 
                 {/* Items Table */}
-                <table className="w-full border-collapse text-[10.5px]">
+                <table className="w-full border-collapse text-[12.5px]">
                   <thead>
-                    <tr className="bg-slate-100 border-y border-slate-400 text-[10px] uppercase text-slate-700">
+                    <tr className="bg-slate-100 border-y border-slate-400 text-xs uppercase text-slate-700">
                       <th className="py-1.5 px-2 text-left w-7">#</th>
                       <th className="py-1.5 px-2 text-left">{language === 'fr' ? 'Désignation' : 'Description'}</th>
                       <th className="py-1.5 px-2 text-center">{language === 'fr' ? 'Qté' : 'Qty'}</th>
@@ -539,11 +539,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <tbody className="divide-y divide-slate-200">
                     {invoice.items.map((item, idx) => (
                       <tr key={idx}>
-                        <td className="py-1.5 px-2 font-mono text-slate-500 text-[10px]">{idx + 1}</td>
+                        <td className="py-1.5 px-2 font-mono text-slate-500 text-xs">{idx + 1}</td>
                         <td className="py-1.5 px-2 font-semibold">
                           {item.productName}
                           {item.discountAmount > 0 && (
-                            <span className="ml-1.5 text-[9.5px] font-normal text-amber-700">
+                            <span className="ml-1.5 text-[11.5px] font-normal text-amber-700">
                               ({language === 'fr' ? 'Rem' : 'Disc'}: -{formatFCFA(item.discountAmount)})
                             </span>
                           )}
@@ -564,14 +564,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </div>
 
               {/* Footer & Totals */}
-              <div className="border-t-2 border-slate-900 pt-3 mt-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4">
-                <div className="flex-1 text-[10px] text-slate-600 space-y-1">
+              <div className="border-t-2 border-slate-900 pt-2.5 mt-3 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4">
+                <div className="flex-1 text-xs text-slate-600 space-y-1">
                   <p>{settings.ticketFooterNotice}</p>
                   <p>{language === 'fr' ? 'Merci pour votre confiance !' : 'Thank you for your business!'}</p>
-                  <div className="text-[8px] text-slate-400">PROVENDA OS • V2.2 (Enveloppe #10 · 9.5"×4.125")</div>
+                  <div className="text-[10px] text-slate-400">PROVENDA OS • V2.2 (Enveloppe #10 · 9.5"×4.125")</div>
                 </div>
 
-                <div className="min-w-[260px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[10.5px]">
+                <div className="min-w-[295px] border border-slate-300 rounded-md p-2.5 bg-slate-50 space-y-1 text-[12.5px]">
                   {invoice.totalDiscount > 0 && (
                     <>
                       <div className="flex justify-between text-slate-600">
@@ -584,7 +584,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                       </div>
                     </>
                   )}
-                  <div className="flex justify-between font-black text-xs py-1 border-y-2 border-slate-900">
+                  <div className="flex justify-between font-black text-sm py-1 border-y-2 border-slate-900">
                     <span>{language === 'fr' ? 'TOTAL NET :' : 'NET DUE:'}</span>
                     <span className="font-mono">{formatFCFA(invoice.totalNet)}</span>
                   </div>
@@ -631,7 +631,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           @media print {
             @page {
               size: 9.5in 4.125in;
-              margin: 4mm;
+              margin: 3.5mm 4mm;
             }
             body * {
               visibility: hidden !important;
@@ -643,9 +643,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               position: fixed !important;
               left: 0 !important;
               top: 0 !important;
-              width: 230mm !important;
-              max-width: 230mm !important;
-              min-height: 95mm !important;
+              width: 232mm !important;
+              max-width: 232mm !important;
+              min-height: 96mm !important;
               margin: 0 !important;
               padding: 2mm 4mm !important;
             }
